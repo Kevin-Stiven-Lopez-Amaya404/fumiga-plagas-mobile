@@ -75,6 +75,8 @@ export function InspectionScreen({ work, state, nav, order, stationId }: {
                 options={Object.entries(LAMP_STATUS).map(([value, label]) => ({ value, label }))} />}
           </Card>
           <Card>
+            <Toggle label="¿Brecha estructural? (hueco, puerta sin sello, vía de ingreso)" value={Boolean(data.structuralBreach)}
+              onChange={(v) => set('structuralBreach', v)} />
             <Input label="Observación (opcional)" value={observation} onChangeText={setObservation} multiline maxLength={1000} />
             <Button label={photos ? `Foto agregada (${photos}) · tomar otra` : 'Tomar foto'} variant="secondary"
               onPress={() => void takePhoto(work, order.id, stationId)} />

@@ -116,9 +116,10 @@ export type InspectionData = Record<string, number | boolean | string>
 
 /** Valores iniciales válidos: el técnico solo cambia lo que encontró. */
 export function inspectionDefaults(type: StationType): InspectionData {
-  if (type === 'EC') return { baitConsumptionPct: 0, rodentCaptured: false, baitReplaced: false, stationStatus: 'GOOD' }
+  if (type === 'EC') return { baitConsumptionPct: 0, rodentCaptured: false, baitReplaced: false, stationStatus: 'GOOD', structuralBreach: false }
   const data: InspectionData = Object.fromEntries(Object.keys(COUNTERS[type]).map((k) => [k, 0]))
   if (type === 'UV') data.lampStatus = 'OK'
+  data.structuralBreach = false // RN-OPS-08: brecha estructural (todas las estaciones)
   return data
 }
 
