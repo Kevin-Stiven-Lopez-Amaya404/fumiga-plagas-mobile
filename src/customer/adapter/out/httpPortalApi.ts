@@ -1,0 +1,45 @@
+import { File, Paths } from 'expo-file-system'
+import * as Sharing from 'expo-sharing'
+import { Platform } from 'react-native'
+import { API_URL } from '../../../shared/config'
+import type { PortalApi } from '../../application/ports'
+import type { Alert } from '../../domain/portal'
+
+export function httpPortalApi(token: string): PortalApi {
+  const auth = { Authorization: `Bearer ${token}` }
+
+  async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+    let res: Response
+    try {
+      res = await fetch(`${API_URL}/api/v1${path}`, { ...init, headers: { ...auth, ...init.headers } })
+    } catch {
+      throw new Error('Sin conexión. Revisa tu internet e intenta de nuevo.')
+    }
+    if (res.status === 401) throw new Error('Tu sesión expiró. Vuelve a iniciar sesión.')
+    const body = await res.json().catch(() => null)
+    if (!res.ok) throw new Error((body as { message?: string } | null)?.message ?? `Error ${res.status}`)
+    return body as T
+  }
+
+  return {
+    services: () => call('/me/services'),
+    service: (id) => call(`/me/services/${id}`),
+    indicators: () => call('/me/indicators'),
+    certificates: () => call('/certificates'),
+    async openCertificate(c) {
+      const url = `${API_URL}/api/v1/certificates/${c.id}/pdf`
+      if (Platform.OS === 'web') {
+        const res = await fetch(url, { headers: auth })
+        if (!res.ok) throw new Error('No se pudo descargar el certificado')
+        window.open(URL.createObjectURL(await res.blob()), '_blank')
+        return
+      }
+      // En el telefono: se descarga y se abre el menu de compartir (WhatsApp, correo, Archivos…)
+      const file = await File.downloadFileAsync(url, new File(Paths.cache, `certificado-${c.number}.pdf`), { headers: auth, idempotent: true })
+      await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', dialogTitle: `Certificado ${c.number}` })
+    },
+    alerts: async () => (await call<{ alert: Alert }[]>('/alerts')).map((v) => v.alert),
+    requestReview: (input) => call('/me/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) }),
+    invoices: () => call('/invoices'),
+  }
+}
