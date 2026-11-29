@@ -39,4 +39,19 @@ describe('LoginScreen (HU-TEC-001 / HU-CLI-001)', () => {
     await fillAndSubmit()
     expect(await screen.findByText('Correo o contraseña incorrectos')).toBeTruthy()
   })
+
+  it('¿Olvidaste tu clave? pide el enlace por correo (HU-IAM-001)', async () => {
+    const forgotPassword = jest.fn(async () => undefined)
+    await render(<LoginScreen gateway={{ login: async () => session('TECHNICIAN'), forgotPassword }} onLogin={jest.fn()} />)
+    await fireEvent.press(screen.getByText('¿Olvidaste tu clave?'))
+    await fireEvent.changeText(screen.getByLabelText('Correo electrónico'), 'roberto@fp.co')
+    await fireEvent.press(screen.getByRole("button", { name: 'Enviar enlace' }))
+    await waitFor(() => expect(forgotPassword).toHaveBeenCalledWith('roberto@fp.co'))
+    expect(await screen.findByText(/te llegará un correo/)).toBeTruthy()
+  })
+
+  it('sin correo configurado no ofrece recuperar la clave', async () => {
+    await render(<LoginScreen gateway={{ login: async () => session('TECHNICIAN') }} onLogin={jest.fn()} />)
+    expect(screen.queryByText('¿Olvidaste tu clave?')).toBeNull()
+  })
 })

@@ -36,4 +36,17 @@ export const httpAuthGateway: AuthGateway = {
     }
     return session
   },
+  async forgotPassword(email) {
+    let res: Response
+    try {
+      res = await fetch(`${API_URL}/api/v1/auth/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim() }),
+      })
+    } catch {
+      throw new Error('Sin conexión con el servidor')
+    }
+    if (!res.ok) throw new Error('No se pudo enviar el enlace, intenta de nuevo')
+  },
 }
