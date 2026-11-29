@@ -1,0 +1,125 @@
+// Dominio operations en la app del técnico: puro, sin React Native ni fetch.
+// Tipos según la API de operations-service (GET /api/v1/me/orders, POST /api/v1/sync).
+
+export type StationType = 'EC' | 'UV' | 'TP'
+export type OrderStatus = 'SCHEDULED' | 'EN_ROUTE' | 'IN_PROGRESS' | 'FINALIZED' | 'CANCELLED'
+
+export interface ScopeStation { stationId: string; type: StationType; code: string; zone: string | null; qrCode: string }
+
+export interface FieldOrder {
+  id: string
+  code: string
+  date: string // YYYY-MM-DD
+  slotStart: string
+  slotEnd: string
+  status: OrderStatus
+  serviceType: string
+  site: { customerName: string; siteName: string; siteAddress: string; contactName: string | null; contactPhone: string | null }
+  scope: ScopeStation[]
+  plannedProducts: { productId: string; name: string; dose: string | null }[]
+}
+
+export interface Lot {
+  lotId: string; productId: string; productName: string; registryNumber: string; lotNumber: string
+  unit: string; expiresOn: string; stock: number
+}
+
+export interface FieldDay { orders: FieldOrder[]; lots: Lot[] }
+
+export type SyncType = 'START' | 'INSPECTION' | 'SKIP_STATION' | 'APPLICATION' | 'NO_APPLICATION' | 'SIGNATURE' | 'FINALIZE'
+
+/** Un elemento de la cola del teléfono (ADR-003). clientId hace idempotente el reenvío. */
+export interface SyncItem { clientId: string; type: SyncType; orderId: string; payload: Record<string, unknown>; deviceTime: string }
+
+export interface SyncResult { clientId: string; result: 'ACCEPTED' | 'DUPLICATE' | 'REJECTED'; reason: string | null }
+
+export interface PendingPhoto { photoId: string; orderId: string; stationId: string | null; uri: string; mimeType: string; takenAt: string }
+
+export type Signer = 'TECHNICIAN' | 'CUSTOMER'
+
+/** Lo que el técnico ya hizo en una orden, según lo registrado en el teléfono. */
+export interface OrderWork {
+  started: boolean
+  finalized: boolean
+  inspected: Set<string>
+  skipped: Map<string, string>
+  applications: { lotId: string; quantity: number; area: string | null }[]
+  noApplication: boolean
+  signers: Map<Signer, string>
+  photos: number
+}
+
+export function workOf(orderId: string, journal: SyncItem[], photos: PendingPhoto[] = []): OrderWork {
+  const w: OrderWork = {
+    started: false, finalized: false, inspected: new Set(), skipped: new Map(), applications: [],
+    noApplication: false, signers: new Map(), photos: photos.filter((p) => p.orderId === orderId).length,
+  }
+  for (const item of journal) {
+    if (item.orderId !== orderId) continue
+    const p = item.payload
+    switch (item.type) {
+      case 'START': w.started = true; break
+      case 'INSPECTION': w.inspected.add(String(p.stationId)); w.skipped.delete(String(p.stationId)); break
+      case 'SKIP_STATION': w.skipped.set(String(p.stationId), String(p.reason)); w.inspected.delete(String(p.stationId)); break
+      case 'APPLICATION': w.applications.push({ lotId: String(p.lotId), quantity: Number(p.quantity), area: (p.area as string) ?? null }); break
+      case 'NO_APPLICATION': w.noApplication = true; break
+      case 'SIGNATURE': w.signers.set(p.signer as Signer, String(p.signerName)); break
+      case 'FINALIZE': w.finalized = true; break
+    }
+  }
+  return w
+}
+
+/** Estado efectivo: lo que dice el servidor, adelantado con lo que el técnico ya hizo sin conexión. */
+export function effectiveStatus(order: FieldOrder, work: OrderWork): OrderStatus {
+  if (work.finalized || order.status === 'FINALIZED') return 'FINALIZED'
+  if (work.started || order.status === 'IN_PROGRESS') return 'IN_PROGRESS'
+  return order.status
+}
+
+/** RN-OPS-06: lo mismo que valida operations-service antes de finalizar. Vacío = se puede finalizar. */
+export function missingToFinalize(order: FieldOrder, work: OrderWork): string[] {
+  const missing: string[] = []
+  const pending = order.scope.filter((s) => !work.inspected.has(s.stationId) && !work.skipped.has(s.stationId)).length
+  if (pending > 0) missing.push(`${pending} estación(es) sin inspeccionar`)
+  if (work.applications.length === 0 && !work.noApplication) missing.push("Registrar productos aplicados o marcar 'sin aplicación'")
+  if (!work.signers.has('TECHNICIAN')) missing.push('Firma del técnico')
+  if (!work.signers.has('CUSTOMER')) missing.push('Firma del cliente')
+  return missing
+}
+
+/** El QR de la estación trae su código (p. ej. FP-E3CA4463E053). También se acepta el código visible (EC-01). */
+export function findStation(order: FieldOrder, scanned: string): ScopeStation | undefined {
+  const value = scanned.trim().toUpperCase()
+  return order.scope.find((s) => s.qrCode.toUpperCase() === value || s.code.toUpperCase() === value)
+}
+
+// ---------- RN-OPS-05: formulario según el tipo de estación ----------
+export const BAIT_LEVELS = [0, 25, 50, 75, 100] as const
+export const STATION_STATUS = { GOOD: 'Buena', DAMAGED: 'Dañada', MISSING: 'Faltante', REPLACED: 'Reemplazada' } as const
+export const LAMP_STATUS = { OK: 'OK', TUBE_BROKEN: 'Tubo roto', NEEDS_CLEANING: 'Requiere limpieza', BALLAST_FAILING: 'Falla balasto' } as const
+export const COUNTERS: Record<'UV' | 'TP', Record<string, string>> = {
+  UV: { flies: 'Moscas', mosquitoes: 'Zancudos', moths: 'Polillas', wasps: 'Avispas', others: 'Otros' },
+  TP: { cockroaches: 'Cucarachas', ants: 'Hormigas', spiders: 'Arañas', others: 'Otros' },
+}
+export const STATION_LABEL: Record<StationType, string> = { EC: 'Cebo roedores', UV: 'Luz UV voladores', TP: 'Pegamento rastreros' }
+
+export type InspectionData = Record<string, number | boolean | string>
+
+/** Valores iniciales válidos: el técnico solo cambia lo que encontró. */
+export function inspectionDefaults(type: StationType): InspectionData {
+  if (type === 'EC') return { baitConsumptionPct: 0, rodentCaptured: false, baitReplaced: false, stationStatus: 'GOOD' }
+  const data: InspectionData = Object.fromEntries(Object.keys(COUNTERS[type]).map((k) => [k, 0]))
+  if (type === 'UV') data.lampStatus = 'OK'
+  return data
+}
+
+export function totalCaptures(type: StationType, data: InspectionData): number {
+  if (type === 'EC') return data.rodentCaptured ? 1 : 0
+  return Object.keys(COUNTERS[type]).reduce((sum, k) => sum + Number(data[k] ?? 0), 0)
+}
+
+export const SYNC_LABEL: Record<SyncType, string> = {
+  START: 'Inicio del servicio', INSPECTION: 'Inspección', SKIP_STATION: 'Estación sin inspeccionar', APPLICATION: 'Producto aplicado',
+  NO_APPLICATION: 'Sin aplicación', SIGNATURE: 'Firma', FINALIZE: 'Cierre de la orden',
+}

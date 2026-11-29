@@ -1,0 +1,47 @@
+import { Platform } from 'react-native'
+import { API_URL } from '../../../shared/config'
+import { OfflineError, SessionExpiredError, type FieldApi } from '../../application/ports'
+import type { FieldDay, SyncResult } from '../../domain/field'
+
+// shortcut: DTOs escritos a mano segun operations-service; generarlos con openapi-typescript cuando exista operations.yaml.
+export function httpFieldApi(token: string): FieldApi {
+  async function call(path: string, init: RequestInit = {}): Promise<Response> {
+    let res: Response
+    try {
+      res = await fetch(`${API_URL}/api/v1${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, ...init.headers } })
+    } catch {
+      throw new OfflineError()
+    }
+    if (res.status === 401) throw new SessionExpiredError()
+    if (res.status >= 500) throw new OfflineError() // servidor caido o gateway sin servicio: reintentar luego
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { message?: string } | null
+      throw new Error(body?.message ?? `Error ${res.status}`)
+    }
+    return res
+  }
+
+  return {
+    async myOrders() {
+      return (await (await call('/me/orders')).json()) as FieldDay
+    },
+    async sync(items) {
+      const res = await call('/sync', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }),
+      })
+      return ((await res.json()) as { results: SyncResult[] }).results
+    },
+    async uploadPhoto(p) {
+      const form = new FormData()
+      if (Platform.OS === 'web') {
+        form.append('file', await (await fetch(p.uri)).blob(), `${p.photoId}.jpg`)
+      } else {
+        // React Native sube el archivo desde su uri
+        form.append('file', { uri: p.uri, name: `${p.photoId}.jpg`, type: p.mimeType } as unknown as Blob)
+      }
+      const q = new URLSearchParams({ photoId: p.photoId, takenAt: p.takenAt })
+      if (p.stationId) q.set('stationId', p.stationId)
+      await call(`/orders/${p.orderId}/photos?${q}`, { method: 'POST', body: form })
+    },
+  }
+}

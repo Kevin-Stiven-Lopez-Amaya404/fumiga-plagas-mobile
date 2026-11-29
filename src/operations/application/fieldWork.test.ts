@@ -1,0 +1,125 @@
+import type { FieldDay, FieldOrder, SyncItem, SyncResult } from '../domain/field'
+import { missingToFinalize, workOf } from '../domain/field'
+import { FieldWork } from './fieldWork'
+import { OfflineError, type FieldApi, type KeyValueStore } from './ports'
+
+const order: FieldOrder = {
+  id: 'o1', code: 'OS-2026-125', date: '2026-11-29', slotStart: '09:00:00', slotEnd: '11:00:00', status: 'SCHEDULED',
+  serviceType: 'Control integral',
+  site: { customerName: 'Empresa Ejemplo S.A.', siteName: 'Bodega 42', siteAddress: 'Cra 1', contactName: 'Carlos', contactPhone: '300' },
+  scope: [
+    { stationId: 's1', type: 'EC', code: 'EC-01', zone: 'A', qrCode: 'FP-1' },
+    { stationId: 's2', type: 'UV', code: 'UV-01', zone: 'B', qrCode: 'FP-2' },
+  ],
+  plannedProducts: [],
+}
+const day: FieldDay = { orders: [order], lots: [] }
+
+function memoryStore(): KeyValueStore & { data: Map<string, string> } {
+  const data = new Map<string, string>()
+  return { data, get: async (k) => data.get(k) ?? null, set: async (k, v) => { data.set(k, v) } }
+}
+
+function setup(api: Partial<FieldApi> = {}) {
+  let n = 0
+  const sent: SyncItem[][] = []
+  const fullApi: FieldApi = {
+    myOrders: async () => day,
+    sync: async (items) => { sent.push(items); return items.map((i) => ({ clientId: i.clientId, result: 'ACCEPTED', reason: null })) },
+    uploadPhoto: async () => {},
+    ...api,
+  }
+  const store = memoryStore()
+  const work = new FieldWork({ api: fullApi, store, storageKey: 'k', newId: () => `id${++n}`, now: () => '2026-11-29T10:00:00Z' })
+  return { work, store, sent }
+}
+
+const settle = () => new Promise((r) => setTimeout(r, 0))
+
+describe('FieldWork (ADR-003, cola sin conexión)', () => {
+  it('registra, envía y deja la cola vacía', async () => {
+    const { work, sent } = setup()
+    await work.record('START', 'o1')
+    await settle()
+    expect(sent).toHaveLength(1)
+    expect(work.getState().pending).toEqual([])
+    expect(workOf('o1', work.getState().journal).started).toBe(true)
+  })
+
+  it('sin conexión guarda en el teléfono y envía después en el mismo orden', async () => {
+    let online = false
+    const sent: string[] = []
+    const { work, store } = setup({
+      sync: async (items) => {
+        if (!online) throw new OfflineError()
+        sent.push(...items.map((i) => i.type))
+        return items.map((i): SyncResult => ({ clientId: i.clientId, result: 'ACCEPTED', reason: null }))
+      },
+    })
+    await work.record('START', 'o1')
+    await work.record('INSPECTION', 'o1', { stationId: 's1', data: {} })
+    await settle()
+    expect(work.getState().pending).toHaveLength(2)
+    expect(work.getState().error).toMatch(/Sin conexión/)
+
+    // la app se cierra y se vuelve a abrir: la cola sigue ahí
+    const reopened = new FieldWork({
+      api: { myOrders: async () => day, uploadPhoto: async () => {},
+        sync: async (items) => { sent.push(...items.map((i) => i.type)); return items.map((i) => ({ clientId: i.clientId, result: 'ACCEPTED', reason: null })) } },
+      store, storageKey: 'k', newId: () => 'x', now: () => 'now',
+    })
+    await reopened.load()
+    expect(reopened.getState().pending).toHaveLength(2)
+    online = true
+    await reopened.syncNow()
+    expect(sent).toEqual(['START', 'INSPECTION'])
+    expect(reopened.getState().pending).toEqual([])
+  })
+
+  it('un elemento rechazado sale del progreso y se muestra con su motivo', async () => {
+    const { work } = setup({
+      sync: async (items) => items.map((i) => i.type === 'FINALIZE'
+        ? { clientId: i.clientId, result: 'REJECTED', reason: 'Falta: firma del cliente (RN-OPS-06)' }
+        : { clientId: i.clientId, result: 'ACCEPTED', reason: null }),
+    })
+    await work.record('FINALIZE', 'o1')
+    await settle()
+    const s = work.getState()
+    expect(s.pending).toEqual([])
+    expect(workOf('o1', s.journal).finalized).toBe(false)
+    expect(s.rejected[0]).toEqual({ what: 'Cierre de la orden', orderId: 'o1', reason: expect.stringContaining('firma del cliente') })
+  })
+
+  it('las fotos se suben después de la cola y salen de pendientes', async () => {
+    const uploaded: string[] = []
+    const { work } = setup({ uploadPhoto: async (p) => { uploaded.push(p.photoId) } })
+    await work.addPhoto('o1', 's1', 'file://foto.jpg', 'image/jpeg')
+    await settle()
+    expect(uploaded).toHaveLength(1)
+    expect(work.getState().photos).toEqual([])
+  })
+})
+
+describe('progreso de la orden (RN-OPS-06)', () => {
+  it('lista lo que falta y queda vacío cuando todo está hecho', () => {
+    const item = (type: SyncItem['type'], payload: Record<string, unknown> = {}): SyncItem =>
+      ({ clientId: type + JSON.stringify(payload), type, orderId: 'o1', payload, deviceTime: '' })
+    const journal = [item('START'), item('INSPECTION', { stationId: 's1' })]
+    expect(missingToFinalize(order, workOf('o1', journal))).toEqual([
+      '1 estación(es) sin inspeccionar', "Registrar productos aplicados o marcar 'sin aplicación'", 'Firma del técnico', 'Firma del cliente',
+    ])
+    journal.push(item('SKIP_STATION', { stationId: 's2', reason: 'Bloqueada' }), item('NO_APPLICATION'),
+      item('SIGNATURE', { signer: 'TECHNICIAN', signerName: 'Roberto' }), item('SIGNATURE', { signer: 'CUSTOMER', signerName: 'Carlos' }))
+    expect(missingToFinalize(order, workOf('o1', journal))).toEqual([])
+  })
+})
+
+describe('fotos rechazadas', () => {
+  it('una foto que el servidor no acepta no bloquea la cola', async () => {
+    const { work } = setup({ uploadPhoto: async () => { throw new Error('La foto debe pesar entre 1 byte y 3 MB') } })
+    await work.addPhoto('o1', null, 'file://grande.jpg', 'image/jpeg')
+    await settle()
+    expect(work.getState().photos).toEqual([])
+    expect(work.getState().rejected).toEqual([{ what: 'Foto', orderId: 'o1', reason: 'La foto debe pesar entre 1 byte y 3 MB' }])
+  })
+})
