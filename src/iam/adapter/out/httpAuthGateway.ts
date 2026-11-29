@@ -1,9 +1,6 @@
 import type { AuthGateway } from '../../application/ports'
+import { API_URL } from '../../../shared/config'
 import { InvalidCredentialsError, type Role, type Session } from '../../domain/session'
-
-// En un telefono real "localhost" es el telefono: definir EXPO_PUBLIC_API_URL con la IP del PC
-// (emulador Android: http://10.0.2.2:8080).
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080'
 
 // DTO segun fumiga-plagas-contracts/openapi/iam.yaml.
 // shortcut: tipo escrito a mano; generarlo con openapi-typescript cuando crezca la API.
