@@ -24,7 +24,7 @@ export interface Lot {
   unit: string; expiresOn: string; stock: number
 }
 
-/** me: carné del técnico (HU-TEC-010). ppe: EPP por orden, RN-OPS-08 (HU-TEC-003). */
+/** me: carné del técnico (HU-TEC-010). ppe: EPP por orden, RN-OPS-12 (HU-TEC-003). */
 export interface FieldDay { orders: FieldOrder[]; lots: Lot[]; me?: TechnicianCard | null; ppe?: Record<string, string[]> }
 
 export type LicenseStatus = 'VALID' | 'EXPIRING' | 'EXPIRED'
