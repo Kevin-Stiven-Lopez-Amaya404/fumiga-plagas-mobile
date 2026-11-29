@@ -60,6 +60,13 @@ export function OrderScreen({ work, state, nav, order }: { work: FieldWork; stat
         {byType.map(([t, n]) => <Muted key={t}>{n} × {t} · {STATION_LABEL[t]}</Muted>)}
       </Card>
 
+      {(state.day?.ppe?.[order.id]?.length ?? 0) > 0 && (
+        <Card>
+          <Label>EPP obligatorio</Label>
+          {state.day!.ppe![order.id].map((p) => <Muted key={p}>• {p}</Muted>)}
+        </Card>
+      )}
+
       {order.plannedProducts.length > 0 && (
         <Card>
           <Label>Productos previstos</Label>
