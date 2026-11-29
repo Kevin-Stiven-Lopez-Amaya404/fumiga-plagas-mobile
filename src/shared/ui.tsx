@@ -123,7 +123,7 @@ export function Toggle({ label, value, onChange }: { label: string; value: boole
 export const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 48, paddingBottom: 12, backgroundColor: '#fff', borderBottomWidth: 1, borderColor: '#e3ebe2' },
-  back: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: '#eef4ee' },
+  back: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: '#eef3f7' },
   backText: { fontSize: 22, color: colors.primary, fontWeight: '700' },
   title: { fontSize: 20, fontWeight: '700', color: colors.onSurface },
   subtitle: { fontSize: 13, color: colors.onSurfaceVariant, marginTop: 2 },
@@ -146,7 +146,7 @@ export const s = StyleSheet.create({
   choiceText: { fontSize: 15, fontWeight: '600', color: colors.onSurface },
   counter: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
   counterLabel: { flex: 1, fontSize: 16, color: colors.onSurface },
-  step: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#eef4ee', alignItems: 'center', justifyContent: 'center' },
+  step: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#eef3f7', alignItems: 'center', justifyContent: 'center' },
   stepText: { fontSize: 24, fontWeight: '700', color: colors.primary },
   counterValue: { minWidth: 36, textAlign: 'center', fontSize: 20, fontWeight: '700', color: colors.onSurface },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
