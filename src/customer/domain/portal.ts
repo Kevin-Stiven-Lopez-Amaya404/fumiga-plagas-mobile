@@ -59,3 +59,8 @@ export function sitesOf(services: ServiceOrder[]): { id: string; name: string }[
 }
 
 export const cop = (n: number) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(n)
+
+/** RN-DOC-07: aviso cuando faltan 30 dias o menos para que venza un certificado vigente. */
+export function daysToExpire(c: Certificate, today: string): number {
+  return Math.round((Date.parse(c.validUntil + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86_400_000)
+}
