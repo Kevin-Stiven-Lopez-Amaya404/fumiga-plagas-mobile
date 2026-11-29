@@ -8,7 +8,7 @@ import { useLoad } from '../../../shared/useLoad'
 import { colors } from '../../../theme'
 import type { PortalApi } from '../../application/ports'
 import {
-  ALERT_STATUS_LABEL, cop, INVOICE_LABEL, nextVisit, SEVERITY_LABEL, sitesOf, STATUS_LABEL, VALIDITY_LABEL, type Certificate,
+  ALERT_STATUS_LABEL, cop, daysToExpire, INVOICE_LABEL, nextVisit, SEVERITY_LABEL, sitesOf, STATUS_LABEL, VALIDITY_LABEL, type Certificate,
 } from '../../domain/portal'
 import type { CustomerNav } from './CustomerApp'
 
@@ -50,7 +50,8 @@ export function HomeScreen({ api, nav, session }: { api: PortalApi; nav: Custome
 
       <Card onPress={lastCert ? () => nav.go({ name: 'certificates' }) : undefined} accessibilityLabel="Certificado vigente">
         <Label>Certificado vigente</Label>
-        {lastCert ? <><Text style={s.h2}>{lastCert.number}</Text><Muted>{lastCert.siteName} · vence {dayLabel(lastCert.validUntil)}</Muted></>
+        {lastCert ? <><Text style={s.h2}>{lastCert.number}</Text><Muted>{lastCert.siteName} · vence {dayLabel(lastCert.validUntil)}</Muted>
+          {daysToExpire(lastCert, todayIso()) <= 30 && <Badge label={`Vence en ${daysToExpire(lastCert, todayIso())} días: programa la renovación`} tone="warn" />}</>
           : <Muted>{certs.loading ? 'Cargando…' : 'Aún no tienes certificados vigentes.'}</Muted>}
       </Card>
 

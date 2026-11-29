@@ -1,4 +1,4 @@
-import { nextVisit, sitesOf, type ServiceOrder } from './portal'
+import { daysToExpire, nextVisit, sitesOf, type ServiceOrder } from './portal'
 
 const order = (id: string, date: string, status: ServiceOrder['status'], siteId = 's1', siteName = 'Bodega 42') => ({
   id, code: id, date, slotStart: '09:00:00', slotEnd: '11:00:00', status, serviceType: 'MIP', customerId: 'c', siteId, technicianId: null,
@@ -15,5 +15,11 @@ describe('portal del cliente (HU-CLI-001/004)', () => {
   it('las sedes salen de sus servicios, sin repetir', () => {
     expect(sitesOf([order('a', '2026-11-01', 'FINALIZED'), order('b', '2026-11-02', 'FINALIZED'), order('c', '2026-11-03', 'SCHEDULED', 's2', 'Sede Norte')]))
       .toEqual([{ id: 's1', name: 'Bodega 42' }, { id: 's2', name: 'Sede Norte' }])
+  })
+})
+
+describe('daysToExpire (RN-DOC-07)', () => {
+  it('cuenta los días que faltan', () => {
+    expect(daysToExpire({ validUntil: '2026-12-29' } as Parameters<typeof daysToExpire>[0], '2026-11-29')).toBe(30)
   })
 })
