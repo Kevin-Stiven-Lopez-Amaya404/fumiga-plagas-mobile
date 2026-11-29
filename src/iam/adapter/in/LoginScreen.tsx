@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { colors } from '../../../theme'
 import type { AuthGateway } from '../../application/ports'
 import { useLogin } from '../../application/useLogin'
@@ -57,9 +57,7 @@ export function LoginScreen({ gateway, onLogin }: { gateway: AuthGateway; onLogi
   return (
     <View style={styles.screen}>
       <View style={styles.brand}>
-        <View style={styles.mark}><Text style={styles.markText}>FP</Text></View>
-        <Text style={styles.title}>FUMIGA PLAGAS</Text>
-        <Text style={styles.subtitle}>Protegemos lo que te importa</Text>
+        <Image source={require('../../../../assets/logo.png')} style={styles.logo} accessibilityLabel="Fumiplagas Institucionales" />
       </View>
 
       <View style={styles.card}>
@@ -96,11 +94,8 @@ export function LoginScreen({ gateway, onLogin }: { gateway: AuthGateway; onLogi
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface, justifyContent: 'center', padding: 16 },
   brand: { alignItems: 'center', marginBottom: 24 },
-  mark: { width: 48, height: 48, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  markText: { color: '#fff', fontWeight: '700', fontSize: 18 },
-  title: { marginTop: 8, color: colors.primary, fontWeight: '700', fontSize: 20 },
-  subtitle: { color: colors.onSurfaceVariant, fontSize: 12 },
-  card: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: colors.outlineVariant, padding: 20 },
+  logo: { width: 160, height: 160, resizeMode: 'contain' },
+  card: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: colors.outlineVariant, borderTopWidth: 4, borderTopColor: colors.accent, padding: 20 },
   heading: { fontSize: 22, fontWeight: '700', color: colors.onSurface, textAlign: 'center' },
   hint: { color: colors.onSurfaceVariant, textAlign: 'center', marginBottom: 16 },
   label: { fontSize: 12, fontWeight: '600', letterSpacing: 0.6, color: colors.onSurfaceVariant, marginTop: 12, marginBottom: 6 },
@@ -110,6 +105,6 @@ const styles = StyleSheet.create({
   buttonDisabled: { opacity: 0.6 },
   buttonText: { color: '#fff', fontWeight: '600', fontSize: 16 },
   linkButton: { marginTop: 16, alignItems: 'center', padding: 8 },
-  link: { color: colors.primary, fontWeight: '600' },
+  link: { color: colors.accent, fontWeight: '600' },
   foot: { textAlign: 'center', marginTop: 24, fontSize: 12, color: colors.onSurfaceVariant },
 })
