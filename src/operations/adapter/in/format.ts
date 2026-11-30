@@ -1,4 +1,5 @@
 import type { OrderStatus } from '../../domain/field'
+import { initials, type IconName } from '../../../shared/ui'
 
 export function todayIso(now = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0')
@@ -22,4 +23,13 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
 
 export const STATUS_TONE: Record<OrderStatus, 'neutral' | 'ok' | 'warn' | 'error'> = {
   SCHEDULED: 'neutral', EN_ROUTE: 'warn', IN_PROGRESS: 'warn', FINALIZED: 'ok', CANCELLED: 'error',
+}
+
+export const STATUS_ICON: Record<OrderStatus, IconName> = {
+  SCHEDULED: 'clock-outline', EN_ROUTE: 'truck-fast-outline', IN_PROGRESS: 'play-circle-outline', FINALIZED: 'check-circle-outline', CANCELLED: 'close-circle-outline',
+}
+
+/** Encabezado del técnico como en Stitch: "TEC-402 • Sección" y sus iniciales (lleva a Perfil). */
+export function techBrand(code: string | undefined, fullName: string, section: string, toProfile: () => void) {
+  return { who: `${code ?? 'Técnico'} • ${section}`, initials: initials(fullName), onAvatar: toProfile }
 }

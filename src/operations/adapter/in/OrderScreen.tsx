@@ -1,81 +1,129 @@
-import { Linking, Text, View } from 'react-native'
+import { useState } from 'react'
+import { Linking, Pressable, Text, View } from 'react-native'
 import type { FieldState, FieldWork } from '../../application/fieldWork'
-import { effectiveStatus, missingToFinalize, STATION_LABEL, workOf, type FieldOrder, type StationType } from '../../domain/field'
-import { Badge, Button, Card, Label, Muted, Screen, s } from '../../../shared/ui'
-import { dayLabel, hhmm, STATUS_LABEL, STATUS_TONE } from './format'
+import { effectiveStatus, missingToFinalize, workOf, type FieldOrder } from '../../domain/field'
+import { Badge, Button, Card, CardTitle, Icon, Info, Label, Muted, Progress, Screen, Stat, s } from '../../../shared/ui'
+import { colors } from '../../../theme'
+import { dayLabel, hhmm, STATUS_ICON, STATUS_LABEL, STATUS_TONE } from './format'
 import type { Nav } from './TechnicianApp'
 
-/** HU-TEC-003: detalle de la orden e "Iniciar servicio". */
+/** HU-TEC-003 (Stitch "Detalle de la orden"): sede, contacto, alcance, productos y EPP verificable antes de iniciar. */
 export function OrderScreen({ work, state, nav, order }: { work: FieldWork; state: FieldState; nav: Nav; order: FieldOrder }) {
   const progress = workOf(order.id, state.journal, state.photos)
   const status = effectiveStatus(order, progress)
   const done = progress.inspected.size + progress.skipped.size
   const missing = missingToFinalize(order, progress)
-  const byType = (['EC', 'UV', 'TP'] as StationType[])
-    .map((t) => [t, order.scope.filter((x) => x.type === t).length] as const).filter(([, n]) => n > 0)
+  const ppe = state.day?.ppe?.[order.id] ?? []
+  const [checked, setChecked] = useState<Set<string>>(new Set())
+  const ppeReady = ppe.every((p) => checked.has(p))
+  const zones = [...order.scope.reduce((m, st) => m.set(st.zone ?? 'Sin zona', (m.get(st.zone ?? 'Sin zona') ?? 0) + 1), new Map<string, number>())]
 
   async function start() {
-    await work.record('START', order.id)
+    // RN-OPS-12: queda registrado qué EPP confirmó el técnico al iniciar.
+    await work.record('START', order.id, { ppeConfirmed: ppe })
     nav.go({ name: 'stations', orderId: order.id })
   }
 
   const footer = status === 'SCHEDULED' || status === 'EN_ROUTE'
-    ? <Button label="Iniciar servicio" onPress={() => void start()} />
+    ? <>
+        {!ppeReady && <Muted>Verifica tu EPP para poder iniciar.</Muted>}
+        <Button label="Iniciar servicio" icon="clipboard-check-outline" disabled={!ppeReady} onPress={() => void start()} />
+      </>
     : status === 'IN_PROGRESS'
       ? <>
-          <Button label={`Estaciones (${done}/${order.scope.length})`} onPress={() => nav.go({ name: 'stations', orderId: order.id })} />
+          <Button label={`Continuar inspección (${done}/${order.scope.length})`} icon="clipboard-check-outline"
+            onPress={() => nav.go({ name: 'stations', orderId: order.id })} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <View style={{ flex: 1 }}><Button label="Productos" variant="secondary" onPress={() => nav.go({ name: 'products', orderId: order.id })} /></View>
-            <View style={{ flex: 1 }}><Button label="Firmas y cierre" variant="secondary" onPress={() => nav.go({ name: 'closing', orderId: order.id })} /></View>
+            <View style={{ flex: 1 }}><Button label="Productos" variant="secondary" icon="flask-outline" onPress={() => nav.go({ name: 'products', orderId: order.id })} /></View>
+            <View style={{ flex: 1 }}><Button label="Cierre" variant="secondary" icon="draw" onPress={() => nav.go({ name: 'closing', orderId: order.id })} /></View>
           </View>
         </>
       : undefined
 
   return (
-    <Screen title={`Orden ${order.code}`} subtitle={`${dayLabel(order.date)} · ${hhmm(order.slotStart)}–${hhmm(order.slotEnd)}`}
-      onBack={nav.back} footer={footer}>
-      <Badge label={STATUS_LABEL[status]} tone={STATUS_TONE[status]} />
+    <Screen title={`Orden ${order.code}`} subtitle={order.site.customerName} onBack={nav.back} footer={footer}>
       <Card>
-        <Text style={s.h2}>{order.site.customerName}</Text>
-        <Muted>{order.site.siteName}</Muted>
-        <Muted>{order.site.siteAddress}</Muted>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-          {order.site.contactPhone && (
-            <View style={{ flex: 1 }}>
-              <Button label={`Llamar a ${order.site.contactName?.split(' ')[0] ?? 'contacto'}`} variant="secondary"
-                onPress={() => void Linking.openURL(`tel:${order.site.contactPhone!.replace(/\s/g, '')}`)} />
-            </View>
-          )}
-          <View style={{ flex: 1 }}>
-            <Button label="Cómo llegar" variant="secondary"
-              onPress={() => void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.site.siteAddress)}`)} />
-          </View>
+        <View style={s.row}>
+          <Badge label={order.code} tone="info" />
+          <Badge label={STATUS_LABEL[status]} tone={STATUS_TONE[status]} icon={STATUS_ICON[status]} />
         </View>
+        <Text style={{ fontSize: 22, fontWeight: '700', color: colors.onSurface }}>{order.site.customerName} – {order.site.siteName}</Text>
+        <View style={{ backgroundColor: '#eef4fa', borderRadius: 10, padding: 10 }}>
+          <Info icon="clock-outline">{dayLabel(order.date)} • {hhmm(order.slotStart)} – {hhmm(order.slotEnd)}</Info>
+        </View>
+        <Muted>{order.serviceType}</Muted>
       </Card>
 
       <Card>
-        <Label>Servicio</Label>
-        <Text style={{ fontSize: 16 }}>{order.serviceType}</Text>
-        <Label>Estaciones · {order.scope.length}</Label>
-        {byType.map(([t, n]) => <Muted key={t}>{n} × {t} · {STATION_LABEL[t]}</Muted>)}
+        <CardTitle icon="map-marker-outline">Dirección del servicio</CardTitle>
+        <Text style={{ fontSize: 16, color: colors.onSurface }}>{order.site.siteAddress}</Text>
+        <Button label="Cómo llegar" variant="soft" icon="map-outline"
+          onPress={() => void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.site.siteAddress)}`)} />
       </Card>
 
-      {(state.day?.ppe?.[order.id]?.length ?? 0) > 0 && (
+      {order.site.contactName && (
         <Card>
-          <Label>EPP obligatorio</Label>
-          {state.day!.ppe![order.id].map((p) => <Muted key={p}>• {p}</Muted>)}
+          <View style={s.row}>
+            <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', flex: 1 }}>
+              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#eef4fa', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="account-hard-hat-outline" size={24} />
+              </View>
+              <View style={{ flex: 1 }}><Label>Contacto en sitio</Label><Text style={s.h2}>{order.site.contactName}</Text></View>
+            </View>
+            {order.site.contactPhone && (
+              <Button label="Llamar" icon="phone" onPress={() => void Linking.openURL(`tel:${order.site.contactPhone!.replace(/\s/g, '')}`)} />
+            )}
+          </View>
         </Card>
       )}
 
+      <Card>
+        <CardTitle icon="target" right={<Text style={{ fontSize: 22, fontWeight: '800', color: colors.accent }}>{order.scope.length}</Text>}>
+          Alcance del servicio
+        </CardTitle>
+        {status === 'IN_PROGRESS' && <Progress done={done} total={order.scope.length} />}
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          {zones.slice(0, 3).map(([zone, n]) => <Stat key={zone} value={n} label={zone} />)}
+        </View>
+        {zones.length > 3 && <Muted>y {zones.length - 3} zona(s) más</Muted>}
+      </Card>
+
       {order.plannedProducts.length > 0 && (
         <Card>
-          <Label>Productos previstos</Label>
-          {order.plannedProducts.map((p) => <Muted key={p.productId}>{p.name}{p.dose ? ` · ${p.dose}` : ''}</Muted>)}
+          <CardTitle icon="flask-outline">Productos a aplicar</CardTitle>
+          {order.plannedProducts.map((p) => (
+            <View key={p.productId} style={[s.row, { backgroundColor: '#eef4fa', borderRadius: 10, padding: 10 }]}>
+              <Text style={{ flex: 1, fontSize: 15, color: colors.onSurface }} numberOfLines={1}>● {p.name}</Text>
+              {p.dose && <Badge label={p.dose} />}
+            </View>
+          ))}
+        </Card>
+      )}
+
+      {ppe.length > 0 && (
+        <Card>
+          <CardTitle icon="shield-check-outline" right={<Muted>{status === 'SCHEDULED' || status === 'EN_ROUTE' ? 'Toca para verificar' : 'Verificado'}</Muted>}>
+            Seguridad (EPP)
+          </CardTitle>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {ppe.map((p) => {
+              const on = checked.has(p) || status === 'IN_PROGRESS' || status === 'FINALIZED'
+              return (
+                <Pressable key={p} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={p}
+                  onPress={() => setChecked((c) => { const n = new Set(c); if (n.has(p)) n.delete(p); else n.add(p); return n })}
+                  style={{ width: '48%', minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 12,
+                    backgroundColor: on ? colors.accentSoft : '#eef4fa', borderWidth: 1.5, borderColor: on ? colors.accent : 'transparent' }}>
+                  <Icon name={on ? 'checkbox-marked-circle' : 'checkbox-blank-circle-outline'} color={on ? colors.accent : colors.onSurfaceVariant} />
+                  <Text style={{ flex: 1, fontSize: 14, color: colors.onSurface }}>{p}</Text>
+                </Pressable>
+              )
+            })}
+          </View>
         </Card>
       )}
 
       {status === 'IN_PROGRESS' && missing.length > 0 && (
-        <Card>
+        <Card tone="soft">
           <Label>Para cerrar falta</Label>
           {missing.map((m) => <Muted key={m}>• {m}</Muted>)}
         </Card>

@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { Text } from 'react-native'
+import { Text, View } from 'react-native'
 import type { Session } from '../../../iam/domain/session'
 import type { FieldState, FieldWork } from '../../application/fieldWork'
 import { missingToFinalize, workOf, type FieldOrder, type Signer } from '../../domain/field'
-import { Badge, Button, Card, Input, Label, Muted, Screen, s } from '../../../shared/ui'
+import { Badge, Button, Card, CardTitle, Info, Input, Label, Muted, Progress, Screen, Stat, s } from '../../../shared/ui'
 import { colors } from '../../../theme'
 import { SignaturePad } from './SignaturePad'
 import type { Nav } from './TechnicianApp'
-import { takePhoto } from './takePhoto'
+import { dayLabel } from './format'
 
 /** HU-TEC-008 y HU-TEC-009: firmas del técnico y del cliente, y cierre de la orden (RN-OPS-06). */
 export function ClosingScreen({ work, state, nav, order, session }: {
@@ -48,19 +48,38 @@ export function ClosingScreen({ work, state, nav, order, session }: {
     )
   }
 
+  const done = progress.inspected.size + progress.skipped.size
   return (
     <Screen title="Firmas y cierre" subtitle={order.code} onBack={nav.back}
-      footer={<Button label="Finalizar servicio" disabled={missing.length > 0} onPress={() => void finalize()} />}>
+      footer={<Button label="Finalizar orden" icon="check-all" disabled={missing.length > 0} onPress={() => void finalize()} />}>
       <Card>
-        <Label>Antes de finalizar</Label>
+        <View style={s.row}><Label>Orden de servicio</Label><Badge label={order.code} tone="info" /></View>
+        <Info icon="office-building-outline">{order.site.customerName} – {order.site.siteName}</Info>
+        <Info icon="calendar-outline">{dayLabel(order.date)}</Info>
+      </Card>
+
+      <Text style={[s.h2, { fontSize: 20 }]}>Resumen del servicio</Text>
+      <Card>
+        <CardTitle icon="map-marker-outline">Estaciones</CardTitle>
+        <Text style={{ fontSize: 28, fontWeight: '800', color: colors.accent }}>{done} <Text style={{ fontSize: 16, color: colors.onSurfaceVariant }}>/ {order.scope.length}</Text></Text>
+        <Progress done={done} total={order.scope.length} />
+      </Card>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Stat value={progress.inspected.size} label="Inspeccionadas" tone="ok" />
+        <Stat value={progress.applications.length} label="Productos" />
+        <Stat value={progress.photos} label="Fotos por enviar" />
+      </View>
+      <Button label="Fotos generales del servicio" variant="soft" icon="camera-outline"
+        onPress={() => nav.go({ name: 'photos', orderId: order.id, stationId: null })} />
+
+      <Card tone={missing.length ? 'soft' : undefined}>
+        <Label>Validación final</Label>
         {missing.length === 0
-          ? <Text style={{ color: colors.primary, fontWeight: '700' }}>Todo listo para finalizar.</Text>
+          ? <Badge label="Todo listo para finalizar" tone="ok" icon="check-circle-outline" />
           : missing.map((m) => <Muted key={m}>• {m}</Muted>)}
       </Card>
-      <Button label={progress.photos ? `Fotos por enviar: ${progress.photos} · tomar otra` : 'Tomar foto general del servicio'}
-        variant="secondary" onPress={() => void takePhoto(work, order.id, null)} />
-      {signature('TECHNICIAN', 'Firma del técnico')}
       {signature('CUSTOMER', 'Firma del cliente')}
+      {signature('TECHNICIAN', 'Firma del técnico')}
     </Screen>
   )
 }
