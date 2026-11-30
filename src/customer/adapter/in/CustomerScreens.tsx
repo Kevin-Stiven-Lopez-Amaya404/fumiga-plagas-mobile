@@ -217,7 +217,7 @@ export function RequestScreen({ api, nav }: { api: PortalApi; nav: CustomerNav }
       <Card>
         {sites.length > 1 && <Choice label="Sede" value={site} onChange={setSiteId} options={sites.map((x) => ({ value: x.id, label: x.name }))} />}
         {sites.length === 1 && <Muted>Sede: {sites[0].name}</Muted>}
-        {services.data && sites.length === 0 && <Muted>Aún no tienes sedes con servicios. Comunícate con Fumiga Plagas.</Muted>}
+        {services.data && sites.length === 0 && <Muted>Aún no tienes sedes con servicios. Comunícate con Fumiplagas Institucionales.</Muted>}
         <Input label="¿Qué pasó?" value={title} onChangeText={setTitle} placeholder="Ej.: vimos cucarachas en la cocina" />
         <Input label="Detalles (opcional)" value={description} onChangeText={setDescription} multiline />
         <Choice label="Urgencia" value={urgent ? 'si' : 'no'} onChange={(v) => setUrgent(v === 'si')}

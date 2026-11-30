@@ -86,7 +86,7 @@ export function LoginScreen({ gateway, onLogin }: { gateway: AuthGateway; onLogi
           </Pressable>
         )}
       </View>
-      <Text style={styles.foot}>© 2026 Fumiga Plagas</Text>
+      <Text style={styles.foot}>© 2026 Fumiplagas Institucionales</Text>
     </View>
   )
 }
