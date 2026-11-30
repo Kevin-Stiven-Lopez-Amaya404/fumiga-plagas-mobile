@@ -18,10 +18,12 @@ export function ClosingScreen({ work, state, nav, order, session }: {
   const [names, setNames] = useState<Record<Signer, string>>({
     TECHNICIAN: session.fullName, CUSTOMER: order.site.contactName ?? '',
   })
+  const [customerRole, setCustomerRole] = useState('') // cargo de quien recibe (auditorías); opcional
   const [editing, setEditing] = useState<Signer | null>(null)
 
   async function sign(signer: Signer, svgPath: string) {
-    await work.record('SIGNATURE', order.id, { signer, signerName: names[signer].trim(), svgPath })
+    const role = signer === 'CUSTOMER' ? customerRole.trim() : ''
+    await work.record('SIGNATURE', order.id, { signer, signerName: names[signer].trim(), ...(role ? { signerRole: role } : {}), svgPath })
     setEditing(null)
   }
 
@@ -40,6 +42,7 @@ export function ClosingScreen({ work, state, nav, order, session }: {
           <Button label="Volver a firmar" variant="secondary" onPress={() => setEditing(signer)} />
         </> : <>
           <Input label="Nombre de quien firma" value={names[signer]} onChangeText={(v) => setNames((n) => ({ ...n, [signer]: v }))} />
+          {signer === 'CUSTOMER' && <Input label="Cargo (opcional)" value={customerRole} onChangeText={setCustomerRole} placeholder="Ej.: Jefe de calidad" />}
           {names[signer].trim()
             ? <SignaturePad label={`Firma: ${title}`} onSave={(svg) => void sign(signer, svg)} />
             : <Muted>Escribe el nombre para habilitar la firma.</Muted>}

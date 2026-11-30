@@ -3,7 +3,7 @@ import { View } from 'react-native'
 import type { Session } from '../../../iam/domain/session'
 import { TabBar } from '../../../shared/ui'
 import { useLoad } from '../../../shared/useLoad'
-import type { Alert } from '../../domain/portal'
+import type { Alert, ServiceOrder } from '../../domain/portal'
 import { httpPortalApi } from '../out/httpPortalApi'
 import {
   AccountScreen, AlertsScreen, CertificatesScreen, HomeScreen, IndicatorsScreen, RequestScreen, ServiceScreen, ServicesScreen, TrackingScreen,
@@ -11,7 +11,7 @@ import {
 
 export type CustomerTab = 'home' | 'services' | 'certificates' | 'alerts' | 'account'
 export type CustomerRoute =
-  | { name: CustomerTab } | { name: 'service'; id: string } | { name: 'request'; about?: Alert } | { name: 'indicators' }
+  | { name: CustomerTab } | { name: 'service'; id: string } | { name: 'request'; about?: Alert; reschedule?: ServiceOrder } | { name: 'indicators' }
   | { name: 'tracking'; order: { id: string; code: string; siteName: string } }
 
 export interface CustomerNav { go: (r: CustomerRoute) => void; back: () => void; tab: (t: CustomerTab) => void }
@@ -38,7 +38,7 @@ export function CustomerApp({ session, onLogout }: { session: Session; onLogout:
     case 'alerts': screen = <AlertsScreen {...props} />; break
     case 'tracking': screen = <TrackingScreen api={api} nav={nav} order={route.order} />; break
     case 'indicators': screen = <IndicatorsScreen api={api} nav={nav} />; break
-    case 'request': screen = <RequestScreen api={api} nav={nav} about={route.about} />; break
+    case 'request': screen = <RequestScreen api={api} nav={nav} about={route.about} reschedule={route.reschedule} />; break
     case 'account': screen = <AccountScreen api={api} session={session} onLogout={onLogout} />; break
   }
 

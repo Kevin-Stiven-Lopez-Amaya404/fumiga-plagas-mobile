@@ -27,6 +27,16 @@ export function httpPortalApi(token: string): PortalApi {
     indicators: (siteId) => call(siteId ? `/me/indicators?siteId=${siteId}` : '/me/indicators'),
     company: () => call('/customers/mine'),
     contact: () => call('/public/company'),
+    async rating(orderId) {
+      const res = await fetch(`${API_URL}/api/v1/me/services/${orderId}/rating`, { headers: auth }).catch(() => null)
+      if (!res) throw new Error('Sin conexión. Revisa tu internet e intenta de nuevo.')
+      if (res.status === 404) return null
+      if (!res.ok) throw new Error(`Error ${res.status}`)
+      return res.json()
+    },
+    rate: (orderId, stars, comment) => call(`/me/services/${orderId}/rating`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ stars, comment: comment.trim() || null }),
+    }),
     async tracking(orderId) {
       const res = await fetch(`${API_URL}/api/v1/me/services/${orderId}/tracking`, { headers: auth }).catch(() => null)
       if (!res) throw new Error('Sin conexión. Revisa tu internet e intenta de nuevo.')

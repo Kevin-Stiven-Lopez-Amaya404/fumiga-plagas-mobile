@@ -12,7 +12,7 @@ import { colors } from '../../../theme'
 import type { PortalApi } from '../../application/ports'
 import {
   ago, ALERT_STATUS_LABEL, cop, daysToExpire, FREQUENCY_LABEL, INVOICE_LABEL, nextVisit, SEVERITY_LABEL, sitesOf, SPECIES_LABEL,
-  STATUS_LABEL, VALIDITY_LABEL, whatsappNumber, type Alert, type Certificate, type Company,
+  STATUS_LABEL, VALIDITY_LABEL, whatsappNumber, type Alert, type Certificate, type Company, type Rating, type ServiceOrder,
 } from '../../domain/portal'
 import type { CustomerNav } from './CustomerApp'
 
@@ -34,6 +34,8 @@ const monthLabel = (ym: string) => MONTHS[Number(ym.slice(5, 7)) - 1] ?? ym
 const shortDate = (iso: string) => `${Number(iso.slice(8, 10))} ${monthLabel(iso)} ${iso.slice(0, 4)}`
 
 /** Gráfico de barras de actividad por mes (Stitch "Actividad de plagas"); con tabla accesible en el lector de pantalla. */
+const onTheWay = (o: { status: string }) => o.status === 'EN_ROUTE' || o.status === 'IN_PROGRESS'
+
 function ActivityChart({ months }: { months: { month: string; insects: number; rodents: number }[] }) {
   const total = months.map((m) => m.insects + m.rodents)
   const max = Math.max(1, ...total)
@@ -112,17 +114,14 @@ export function HomeScreen({ api, nav, session }: { api: PortalApi; nav: Custome
           </Card>
         </View>
         <View style={{ flex: 1 }}>
-          <Card onPress={next ? () => nav.go({ name: 'service', id: next.id }) : undefined} accessibilityLabel="Próxima visita">
+          <Card onPress={!next ? undefined : onTheWay(next) ? () => nav.go({ name: 'tracking', order: { id: next.id, code: next.code, siteName: next.site.siteName } })
+            : () => nav.go({ name: 'service', id: next.id })} accessibilityLabel={next && onTheWay(next) ? 'Ver dónde va el técnico' : 'Próxima visita'}>
             <View style={s.row}><Label>Próxima visita</Label><Icon name="calendar-check-outline" /></View>
             {next ? <>
               <Text style={[s.h2, { fontSize: 18 }]}>{dayLabel(next.date)}</Text>
               <Text style={{ color: colors.accent, fontWeight: '700' }}>{next.site.siteName}</Text>
               <Muted>{hhmm(next.slotStart)}–{hhmm(next.slotEnd)}</Muted>
-              {(next.status === 'EN_ROUTE' || next.status === 'IN_PROGRESS') && (
-                <Pressable accessibilityRole="button" onPress={() => nav.go({ name: 'tracking', order: { id: next.id, code: next.code, siteName: next.site.siteName } })}>
-                  <Text style={{ color: colors.accent, fontWeight: '700' }}>Ver dónde va el técnico ›</Text>
-                </Pressable>
-              )}
+              {onTheWay(next) && <Text style={{ color: colors.accent, fontWeight: '700' }}>Ver dónde va el técnico ›</Text>}
             </> : <Muted>{services.loading ? 'Cargando…' : 'Sin visitas programadas'}</Muted>}
           </Card>
         </View>
@@ -242,8 +241,10 @@ export function ServiceScreen({ api, nav, id }: { api: PortalApi; nav: CustomerN
         <Badge label={STATUS_LABEL[o.status]} tone={o.status === 'FINALIZED' ? 'ok' : 'neutral'} />
         <Text style={[s.h2, { fontSize: 19 }]}>{o.serviceType}</Text>
         <Info icon="map-marker-outline">{o.site.siteName} · {o.site.siteAddress}</Info>
+        {o.status === 'SCHEDULED' && <Button label="Solicitar cambio de fecha" variant="secondary" icon="calendar-edit" onPress={() => nav.go({ name: 'request', reschedule: o })} />}
       </Card>
       {o.status === 'FINALIZED' && <>
+        <RatingCard api={api} orderId={o.id} />
         <Card>
           <CardTitle icon="map-marker-check-outline">Resultado por estación</CardTitle>
           {o.scope.map((st) => {
@@ -282,6 +283,51 @@ export function ServiceScreen({ api, nav, id }: { api: PortalApi; nav: CustomerN
         </Card>
       </>}
     </Screen>
+  )
+}
+
+/** El cliente califica el servicio (1 a 5 y comentario), una sola vez; sirve para medir a los técnicos. */
+function RatingCard({ api, orderId }: { api: PortalApi; orderId: string }) {
+  const saved = useLoad(() => api.rating(orderId), [api, orderId])
+  const [stars, setStars] = useState(0)
+  const [comment, setComment] = useState('')
+  const [sent, setSent] = useState<Rating | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const rating = sent ?? saved.data
+  if (saved.loading && !rating) return null
+
+  async function send() {
+    setError(null)
+    try { setSent(await api.rate(orderId, stars, comment)) } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo enviar') }
+  }
+
+  const row = (value: number, onPick?: (n: number) => void) => (
+    <View style={{ flexDirection: 'row', gap: 6 }} accessibilityLabel={`${value} de 5 estrellas`}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Pressable key={n} disabled={!onPick} onPress={() => onPick?.(n)} accessibilityRole={onPick ? 'button' : undefined}
+          accessibilityLabel={onPick ? `${n} estrella${n > 1 ? 's' : ''}` : undefined} hitSlop={4}>
+          <Icon name={n <= value ? 'star' : 'star-outline'} size={34} color={n <= value ? '#f2a900' : colors.outlineVariant} />
+        </Pressable>
+      ))}
+    </View>
+  )
+
+  return (
+    <Card>
+      <CardTitle icon="star-outline">{rating ? 'Tu calificación' : '¿Cómo te pareció el servicio?'}</CardTitle>
+      {rating ? <>
+        {row(rating.stars)}
+        {rating.comment && <Muted>“{rating.comment}”</Muted>}
+        <Muted>Gracias, tu opinión nos ayuda a mejorar.</Muted>
+      </> : <>
+        {row(stars, setStars)}
+        {stars > 0 && <>
+          <Input label="Comentario (opcional)" value={comment} onChangeText={setComment} multiline maxLength={500} placeholder="¿Qué hizo bien el técnico? ¿Qué podemos mejorar?" />
+          <Button label="Enviar calificación" icon="send" onPress={() => void send()} />
+        </>}
+        {error && <Text style={{ color: colors.error }}>{error}</Text>}
+      </>}
+    </Card>
   )
 }
 
@@ -455,20 +501,22 @@ export function IndicatorsScreen({ api, nav }: { api: PortalApi; nav: CustomerNa
 }
 
 /** HU-CLI-004 / HU-CLI-006: pedir una revisión o un servicio (le llega al administrador como alerta). */
-export function RequestScreen({ api, nav, about }: { api: PortalApi; nav: CustomerNav; about?: Alert }) {
+export function RequestScreen({ api, nav, about, reschedule }: { api: PortalApi; nav: CustomerNav; about?: Alert; reschedule?: ServiceOrder }) {
   const services = useLoad(() => api.services(), [api])
   const sites = services.data ? sitesOf(services.data) : []
   const [siteId, setSiteId] = useState('')
-  const [title, setTitle] = useState(about ? `Revisión de la alerta ${about.code}: ${about.title}` : '')
+  // "Modificar fecha" (Stitch): llega al administrador como solicitud y él reprograma la orden en la web.
+  const [title, setTitle] = useState(reschedule ? `Cambio de fecha del servicio ${reschedule.code} (${dayLabel(reschedule.date)})`
+    : about ? `Revisión de la alerta ${about.code}: ${about.title}` : '')
   const [description, setDescription] = useState('')
   const [urgent, setUrgent] = useState(about?.severity === 'HIGH')
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
-  const site = siteId || sites.find((x) => x.name === about?.siteName)?.id || sites[0]?.id || ''
+  const site = siteId || reschedule?.siteId || sites.find((x) => x.name === about?.siteName)?.id || sites[0]?.id || ''
 
   async function send() {
     try {
       const a = await api.requestReview({ siteId: site, title: title.trim(), description: description.trim(), urgent })
-      setResult({ ok: true, text: `Recibimos tu solicitud (${a.code}). Te contactaremos para programar la visita.` })
+      setResult({ ok: true, text: reschedule ? `Recibimos tu solicitud (${a.code}). Te confirmaremos la nueva fecha.` : `Recibimos tu solicitud (${a.code}). Te contactaremos para programar la visita.` })
       setTitle('')
       setDescription('')
     } catch (e) {
@@ -477,17 +525,23 @@ export function RequestScreen({ api, nav, about }: { api: PortalApi; nav: Custom
   }
 
   return (
-    <Screen title="Solicitar servicio o revisión" onBack={nav.back}
-      footer={<Button label="Enviar solicitud" icon="send" disabled={!site || !title.trim()} onPress={() => void send()} />}>
+    <Screen title={reschedule ? 'Cambiar la fecha' : 'Solicitar servicio o revisión'} onBack={nav.back}
+      footer={<Button label="Enviar solicitud" icon="send" disabled={!site || !title.trim() || (!!reschedule && !description.trim())} onPress={() => void send()} />}>
       {result && <Card tone={result.ok ? undefined : 'alert'}><Text style={{ color: result.ok ? colors.accent : colors.error, fontWeight: '600' }}>{result.text}</Text></Card>}
       <Card>
-        {sites.length > 1 && <Choice label="Sede" value={site} onChange={setSiteId} options={sites.map((x) => ({ value: x.id, label: x.name }))} />}
-        {sites.length === 1 && <Info icon="map-marker-outline">Sede: {sites[0].name}</Info>}
+        {!reschedule && sites.length > 1 && <Choice label="Sede" value={site} onChange={setSiteId} options={sites.map((x) => ({ value: x.id, label: x.name }))} />}
+        {!reschedule && sites.length === 1 && <Info icon="map-marker-outline">Sede: {sites[0].name}</Info>}
         {services.data && sites.length === 0 && <Muted>Aún no tienes sedes con servicios. Comunícate con Fumiplagas Institucionales.</Muted>}
-        <Input label="¿Qué pasó?" value={title} onChangeText={setTitle} placeholder="Ej.: vimos cucarachas en la cocina" />
-        <Input label="Detalles (opcional)" value={description} onChangeText={setDescription} multiline />
-        <Choice label="Urgencia" value={urgent ? 'si' : 'no'} onChange={(v) => setUrgent(v === 'si')}
-          options={[{ value: 'no', label: 'Normal (72 h)' }, { value: 'si', label: 'Urgente (24 h)' }]} />
+        {reschedule ? <>
+          <Info icon="map-marker-outline">{reschedule.code} · {reschedule.site.siteName}</Info>
+          <Info icon="calendar-outline">Hoy está programado para el {dayLabel(reschedule.date)}, {hhmm(reschedule.slotStart)}–{hhmm(reschedule.slotEnd)}</Info>
+          <Input label="¿Qué fecha y hora prefieres?" value={description} onChangeText={setDescription} multiline placeholder="Ej.: martes 9 en la mañana, o cualquier día después del 15" />
+        </> : <>
+          <Input label="¿Qué pasó?" value={title} onChangeText={setTitle} placeholder="Ej.: vimos cucarachas en la cocina" />
+          <Input label="Detalles (opcional)" value={description} onChangeText={setDescription} multiline />
+        </>}
+        {!reschedule && <Choice label="Urgencia" value={urgent ? 'si' : 'no'} onChange={(v) => setUrgent(v === 'si')}
+          options={[{ value: 'no', label: 'Normal (72 h)' }, { value: 'si', label: 'Urgente (24 h)' }]} />}
       </Card>
     </Screen>
   )

@@ -93,6 +93,9 @@ export function daysToExpire(c: Certificate, today: string): number {
   return Math.round((Date.parse(c.validUntil + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86_400_000)
 }
 
+/** Calificación que el cliente dio a un servicio finalizado (operations /me/services/{id}/rating). */
+export interface Rating { stars: number; comment: string | null; ratedAt: string }
+
 /** Seguimiento en vivo del técnico (operations GET /me/services/{id}/tracking). */
 export interface Tracking {
   orderId: string; orderCode: string; status: 'EN_ROUTE' | 'IN_PROGRESS'; technicianName: string
