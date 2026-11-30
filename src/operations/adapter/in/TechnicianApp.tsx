@@ -1,11 +1,14 @@
 import { randomUUID } from 'expo-crypto'
 import { useEffect, useMemo, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { View } from 'react-native'
 import type { Session } from '../../../iam/domain/session'
-import { colors } from '../../../theme'
+import { TabBar } from '../../../shared/ui'
 import { FieldWork, useFieldState } from '../../application/fieldWork'
 import { asyncStorageKv } from '../out/asyncStorageKv'
 import { httpFieldApi } from '../out/httpFieldApi'
+import { discardPhoto } from '../out/photoFiles'
+import { MyOrdersScreen } from './MyOrdersScreen'
+import { PhotosScreen } from './PhotosScreen'
 import { ClosingScreen } from './ClosingScreen'
 import { InspectionScreen } from './InspectionScreen'
 import { OrderScreen } from './OrderScreen'
@@ -16,12 +19,13 @@ import { StationsScreen } from './StationsScreen'
 import { SyncScreen } from './SyncScreen'
 
 export type Route =
-  | { name: 'orders' } | { name: 'sync' } | { name: 'profile' }
+  | { name: 'orders' } | { name: 'myorders' } | { name: 'sync' } | { name: 'profile' }
+  | { name: 'photos'; orderId: string; stationId: string | null }
   | { name: 'order'; orderId: string } | { name: 'stations'; orderId: string }
   | { name: 'inspect'; orderId: string; stationId: string }
   | { name: 'products'; orderId: string } | { name: 'closing'; orderId: string }
 
-export interface Nav { go: (r: Route) => void; back: () => void; home: () => void }
+export interface Nav { go: (r: Route) => void; back: () => void; home: () => void; tab: (name: TabName) => void }
 
 /** App del técnico (R2): HU-TEC-002..009 sin conexión (ADR-003). */
 export function TechnicianApp({ session, onLogout }: { session: Session; onLogout: () => void }) {
@@ -42,6 +46,7 @@ export function TechnicianApp({ session, onLogout }: { session: Session; onLogou
     go: (r) => setStack((st) => [...st, r]),
     back: () => setStack((st) => (st.length > 1 ? st.slice(0, -1) : st)),
     home: () => setStack([{ name: 'orders' }]),
+    tab: (name) => setStack([{ name }]),
   }
   const order = 'orderId' in route ? state.day?.orders.find((o) => o.id === route.orderId) : undefined
   const props = { work, state, nav }
@@ -50,7 +55,9 @@ export function TechnicianApp({ session, onLogout }: { session: Session; onLogou
   if ('orderId' in route && !order) screen = <OrdersScreen {...props} session={session} />
   else switch (route.name) {
     case 'orders': screen = <OrdersScreen {...props} session={session} />; break
-    case 'sync': screen = <SyncScreen {...props} />; break
+    case 'myorders': screen = <MyOrdersScreen {...props} session={session} />; break
+    case 'photos': screen = <PhotosScreen {...props} order={order!} stationId={route.stationId} />; break
+    case 'sync': screen = <SyncScreen {...props} session={session} />; break
     case 'profile': screen = <ProfileScreen state={state} session={session} onLogout={onLogout} />; break
     case 'order': screen = <OrderScreen {...props} order={order!} />; break
     case 'stations': screen = <StationsScreen {...props} order={order!} />; break
@@ -59,25 +66,23 @@ export function TechnicianApp({ session, onLogout }: { session: Session; onLogou
     case 'closing': screen = <ClosingScreen {...props} order={order!} session={session} />; break
   }
 
-  const tab = stack.length === 1 ? route.name : null
+  // La barra inferior se ve en todas las pantallas (Stitch); resalta la pestaña de la que se partió.
+  const tab = stack[0].name as TabName
   const waiting = state.pending.length + state.photos.length
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>{screen}</View>
-      {tab && (
-        <View style={st.tabs} accessibilityRole="tablist">
-          {([['orders', 'Inicio'], ['sync', waiting ? `Sincronización (${waiting})` : 'Sincronización'], ['profile', 'Perfil']] as const)
-            .map(([name, label]) => (
-              <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: tab === name }}
-                onPress={() => setStack([{ name } as Route])} style={st.tab}>
-                <Text style={[st.tabText, tab === name && st.tabOn]}>{label}</Text>
-              </Pressable>
-            ))}
-        </View>
-      )}
+      <TabBar<TabName> active={tab} onChange={(name) => setStack([{ name }])} tabs={[
+        { name: 'orders', label: 'Inicio', icon: 'home-outline' },
+        { name: 'myorders', label: 'Mis órdenes', icon: 'clipboard-text-outline' },
+        { name: 'sync', label: 'Sincronización', icon: 'sync', badge: waiting },
+        { name: 'profile', label: 'Perfil', icon: 'account-outline' },
+      ]} />
     </View>
   )
 }
+
+export type TabName = 'orders' | 'myorders' | 'sync' | 'profile'
 
 /** El `sub` del JWT identifica al usuario; si no se puede leer, el nombre basta para separar colas. */
 function subjectOf(session: Session): string {
@@ -88,10 +93,3 @@ function subjectOf(session: Session): string {
     return session.fullName
   }
 }
-
-const st = StyleSheet.create({
-  tabs: { flexDirection: 'row', backgroundColor: '#fff', borderTopWidth: 1, borderColor: '#e3ebe2', paddingBottom: 8 },
-  tab: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
-  tabText: { fontSize: 13, fontWeight: '600', color: colors.onSurfaceVariant },
-  tabOn: { color: colors.primary, fontWeight: '800' },
-})

@@ -98,6 +98,28 @@ describe('FieldWork (ADR-003, cola sin conexión)', () => {
     expect(uploaded).toHaveLength(1)
     expect(work.getState().photos).toEqual([])
   })
+
+  it('una foto descartada no se envía y su archivo se borra; una subida también libera su archivo', async () => {
+    const discarded: string[] = []
+    const uploaded: string[] = []
+    let online = false
+    const work = new FieldWork({
+      api: { myOrders: async () => day, sync: async () => [],
+        uploadPhoto: async (p) => { if (!online) throw new OfflineError(); uploaded.push(p.uri) } },
+      store: memoryStore(), storageKey: 'k', newId: (() => { let n = 0; return () => `p${++n}` })(), now: () => 'now',
+      discardFile: (uri) => discarded.push(uri),
+    })
+    await work.addPhoto('o1', 's1', 'file://mala.jpg', 'image/jpeg')
+    await work.addPhoto('o1', 's1', 'file://buena.jpg', 'image/jpeg')
+    await settle()
+    await work.removePhoto('p1')
+    expect(discarded).toEqual(['file://mala.jpg'])
+    online = true
+    await work.syncNow()
+    expect(uploaded).toEqual(['file://buena.jpg'])
+    expect(discarded).toEqual(['file://mala.jpg', 'file://buena.jpg'])
+    expect(work.getState().photos).toEqual([])
+  })
 })
 
 describe('progreso de la orden (RN-OPS-06)', () => {

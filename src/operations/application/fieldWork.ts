@@ -22,7 +22,11 @@ const EMPTY: FieldState = {
 }
 const BATCH = 500 // límite de POST /sync
 
-interface Deps { api: FieldApi; store: KeyValueStore; storageKey: string; newId: () => string; now: () => string }
+interface Deps {
+  api: FieldApi; store: KeyValueStore; storageKey: string; newId: () => string; now: () => string
+  /** Borra el archivo de una foto que ya no hace falta (subida o descartada). */
+  discardFile?: (uri: string) => void
+}
 
 /**
  * HU-TEC-002..009 + ADR-003: el técnico trabaja sin conexión. Cada acción se guarda primero en el teléfono
@@ -67,6 +71,14 @@ export class FieldWork {
     void this.syncNow()
   }
 
+  /** El técnico descarta una foto mala antes de que se envíe. */
+  async removePhoto(photoId: string): Promise<void> {
+    const photo = this.state.photos.find((p) => p.photoId === photoId)
+    if (!photo) return
+    await this.set({ photos: this.state.photos.filter((p) => p.photoId !== photoId) })
+    this.deps.discardFile?.(photo.uri)
+  }
+
   async dismissRejected(): Promise<void> {
     await this.set({ rejected: [] })
   }
@@ -103,6 +115,7 @@ export class FieldWork {
           photos: this.state.photos.filter((p) => p.photoId !== photo.photoId),
           rejected: reason ? [...this.state.rejected, { what: 'Foto', orderId: photo.orderId, reason }] : this.state.rejected,
         })
+        this.deps.discardFile?.(photo.uri)
       }
       await this.set({ lastSyncAt: this.deps.now() })
       await this.refresh()

@@ -23,7 +23,10 @@ export function httpFieldApi(token: string): FieldApi {
 
   return {
     async myOrders() {
-      return (await (await call('/me/orders')).json()) as FieldDay
+      // Desde hace 14 días: el historial de "Mis órdenes" (Completadas); el servidor llega hasta mañana.
+      const from = new Date(Date.now() - 14 * 86_400_000)
+      const iso = `${from.getFullYear()}-${String(from.getMonth() + 1).padStart(2, '0')}-${String(from.getDate()).padStart(2, '0')}`
+      return (await (await call(`/me/orders?from=${iso}`)).json()) as FieldDay
     },
     async sync(items) {
       const res = await call('/sync', {
