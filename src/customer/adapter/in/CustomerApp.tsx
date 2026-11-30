@@ -1,60 +1,56 @@
 import { useMemo, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { View } from 'react-native'
 import type { Session } from '../../../iam/domain/session'
-import { colors } from '../../../theme'
+import { TabBar } from '../../../shared/ui'
+import { useLoad } from '../../../shared/useLoad'
+import type { Alert } from '../../domain/portal'
 import { httpPortalApi } from '../out/httpPortalApi'
-import { AccountScreen, AlertsScreen, CertificatesScreen, HomeScreen, RequestScreen, ServiceScreen, ServicesScreen } from './CustomerScreens'
+import {
+  AccountScreen, AlertsScreen, CertificatesScreen, HomeScreen, IndicatorsScreen, RequestScreen, ServiceScreen, ServicesScreen,
+} from './CustomerScreens'
 
+export type CustomerTab = 'home' | 'services' | 'certificates' | 'alerts' | 'account'
 export type CustomerRoute =
-  | { name: 'home' } | { name: 'services' } | { name: 'certificates' } | { name: 'alerts' } | { name: 'account' }
-  | { name: 'service'; id: string } | { name: 'request' }
+  | { name: CustomerTab } | { name: 'service'; id: string } | { name: 'request'; about?: Alert } | { name: 'indicators' }
 
-export interface CustomerNav { go: (r: CustomerRoute) => void; back: () => void }
+export interface CustomerNav { go: (r: CustomerRoute) => void; back: () => void; tab: (t: CustomerTab) => void }
 
-const TABS = [['home', 'Inicio'], ['services', 'Servicios'], ['certificates', 'Certificados'], ['alerts', 'Alertas'], ['account', 'Cuenta']] as const
-
-/** Portal del cliente en la app (R3/R4): HU-CLI-001…007. Todo limitado a su empresa (RN-IAM-02). */
+/** Portal del cliente en la app (Stitch, fila 3): HU-CLI-001…007. Todo limitado a su empresa (RN-IAM-02). */
 export function CustomerApp({ session, onLogout }: { session: Session; onLogout: () => void }) {
   const api = useMemo(() => httpPortalApi(session.accessToken), [session])
   const [stack, setStack] = useState<CustomerRoute[]>([{ name: 'home' }])
+  const alerts = useLoad(() => api.alerts(), [api, stack[0].name])
   const route = stack[stack.length - 1]
   const nav: CustomerNav = {
     go: (r) => setStack((s) => [...s, r]),
     back: () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)),
+    tab: (t) => setStack([{ name: t }]),
   }
+  const props = { api, nav, session }
 
   let screen
   switch (route.name) {
-    case 'home': screen = <HomeScreen api={api} nav={nav} session={session} />; break
-    case 'services': screen = <ServicesScreen api={api} nav={nav} />; break
+    case 'home': screen = <HomeScreen {...props} />; break
+    case 'services': screen = <ServicesScreen {...props} />; break
     case 'service': screen = <ServiceScreen api={api} nav={nav} id={route.id} />; break
-    case 'certificates': screen = <CertificatesScreen api={api} />; break
-    case 'alerts': screen = <AlertsScreen api={api} nav={nav} />; break
-    case 'request': screen = <RequestScreen api={api} nav={nav} />; break
+    case 'certificates': screen = <CertificatesScreen {...props} />; break
+    case 'alerts': screen = <AlertsScreen {...props} />; break
+    case 'indicators': screen = <IndicatorsScreen api={api} nav={nav} />; break
+    case 'request': screen = <RequestScreen api={api} nav={nav} about={route.about} />; break
     case 'account': screen = <AccountScreen api={api} session={session} onLogout={onLogout} />; break
   }
 
-  const tab = stack.length === 1 ? route.name : null
+  const openAlerts = (alerts.data ?? []).filter((a) => a.status !== 'RESOLVED').length
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>{screen}</View>
-      {tab && (
-        <View style={st.tabs} accessibilityRole="tablist">
-          {TABS.map(([name, label]) => (
-            <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: tab === name }}
-              onPress={() => setStack([{ name } as CustomerRoute])} style={st.tab}>
-              <Text style={[st.tabText, tab === name && st.tabOn]}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
+      <TabBar<CustomerTab> active={stack[0].name as CustomerTab} onChange={nav.tab} tabs={[
+        { name: 'home', label: 'Inicio', icon: 'home-outline' },
+        { name: 'services', label: 'Servicios', icon: 'bug-check-outline' },
+        { name: 'certificates', label: 'Reportes', icon: 'file-document-outline' },
+        { name: 'alerts', label: 'Alertas', icon: 'bell-outline', badge: openAlerts },
+        { name: 'account', label: 'Perfil', icon: 'account-outline' },
+      ]} />
     </View>
   )
 }
-
-const st = StyleSheet.create({
-  tabs: { flexDirection: 'row', backgroundColor: '#fff', borderTopWidth: 1, borderColor: '#e3ebe2', paddingBottom: 8 },
-  tab: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
-  tabText: { fontSize: 12, fontWeight: '600', color: colors.onSurfaceVariant },
-  tabOn: { color: colors.primary, fontWeight: '800' },
-})

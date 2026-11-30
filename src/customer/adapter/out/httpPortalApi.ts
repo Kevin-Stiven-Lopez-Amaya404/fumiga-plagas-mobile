@@ -24,7 +24,10 @@ export function httpPortalApi(token: string): PortalApi {
   return {
     services: () => call('/me/services'),
     service: (id) => call(`/me/services/${id}`),
-    indicators: () => call('/me/indicators'),
+    indicators: (siteId) => call(siteId ? `/me/indicators?siteId=${siteId}` : '/me/indicators'),
+    company: () => call('/customers/mine'),
+    contact: () => call('/public/company'),
+    photo: (orderId, photoId) => ({ uri: `${API_URL}/api/v1/me/services/${orderId}/photos/${photoId}`, headers: auth }),
     certificates: () => call('/certificates'),
     async openCertificate(c) {
       const url = `${API_URL}/api/v1/certificates/${c.id}/pdf`

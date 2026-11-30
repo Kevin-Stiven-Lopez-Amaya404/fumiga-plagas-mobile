@@ -9,6 +9,7 @@ export interface ServiceDetail {
   skippedStations: Record<string, string>
   applications: { productName: string; registryNumber: string; lotNumber: string; quantity: number; unit: string; area: string | null }[]
   signatures: { signer: string; signerName: string }[]
+  photos: { id: string; stationId: string | null; takenAt: string }[]
 }
 
 export type Validity = 'VALID' | 'EXPIRED' | 'REVOKED'
@@ -29,6 +30,33 @@ export interface Indicators {
   openAlerts: number
   sites: { siteId: string; siteName: string; stations: number; services: number; insects: number; rodents: number }[]
   months: { month: string; insects: number; rodents: number }[]
+  /** Capturas por especie este mes vs. el anterior (flies, mosquitoes, …, rodents). */
+  species: { key: string; thisMonth: number; lastMonth: number }[]
+  baitAvgPct: number | null
+}
+
+/** Su empresa (customers-service GET /customers/mine). */
+export interface Company {
+  customer: { id: string; nit: { value: string }; legalName: string; city: string; sector: string | null; status: 'ACTIVE' | 'INACTIVE' }
+  sites: { site: { id: string; name: string; address: string; city: string | null }; stationCount: number }[]
+  contacts: { fullName: string; role: string | null; email: string; phone: string | null; primary: boolean }[]
+  contract: { monthlyFeeCop: number; startsOn: string; endsOn: string } | null
+  plan: { code: string; name: string; frequency: 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY' } | null
+}
+
+/** Contacto de Fumiplagas (documents-service GET /public/company). */
+export interface FumiplagasContact { name: string; phone: string | null; email: string | null; address: string; city: string }
+
+export const FREQUENCY_LABEL = { WEEKLY: 'Visitas semanales', BIWEEKLY: 'Visitas quincenales', MONTHLY: 'Visitas mensuales' } as const
+export const SPECIES_LABEL: Record<string, string> = {
+  flies: 'Moscas', mosquitoes: 'Zancudos', moths: 'Polillas', wasps: 'Avispas', cockroaches: 'Cucarachas',
+  ants: 'Hormigas', spiders: 'Arañas', others: 'Otros', rodents: 'Roedores',
+}
+
+/** Número para WhatsApp (Colombia): solo dígitos y con el 57 adelante. */
+export function whatsappNumber(phone: string): string {
+  const digits = phone.replace(/\D/g, '')
+  return digits.length === 10 ? `57${digits}` : digits
 }
 
 export interface Invoice {
