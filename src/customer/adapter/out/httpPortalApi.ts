@@ -27,6 +27,13 @@ export function httpPortalApi(token: string): PortalApi {
     indicators: (siteId) => call(siteId ? `/me/indicators?siteId=${siteId}` : '/me/indicators'),
     company: () => call('/customers/mine'),
     contact: () => call('/public/company'),
+    async tracking(orderId) {
+      const res = await fetch(`${API_URL}/api/v1/me/services/${orderId}/tracking`, { headers: auth }).catch(() => null)
+      if (!res) throw new Error('Sin conexión. Revisa tu internet e intenta de nuevo.')
+      if (res.status === 404) return null
+      if (!res.ok) throw new Error(`Error ${res.status}`)
+      return res.json()
+    },
     photo: (orderId, photoId) => ({ uri: `${API_URL}/api/v1/me/services/${orderId}/photos/${photoId}`, headers: auth }),
     certificates: () => call('/certificates'),
     async openCertificate(c) {

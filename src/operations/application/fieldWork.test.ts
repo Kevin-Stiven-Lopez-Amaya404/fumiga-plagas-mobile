@@ -1,5 +1,5 @@
 import type { FieldDay, FieldOrder, SyncItem, SyncResult } from '../domain/field'
-import { missingToFinalize, workOf } from '../domain/field'
+import { effectiveStatus, missingToFinalize, trackedOrder, workOf } from '../domain/field'
 import { FieldWork } from './fieldWork'
 import { OfflineError, type FieldApi, type KeyValueStore } from './ports'
 
@@ -143,5 +143,24 @@ describe('fotos rechazadas', () => {
     await settle()
     expect(work.getState().photos).toEqual([])
     expect(work.getState().rejected).toEqual([{ what: 'Foto', orderId: 'o1', reason: 'La foto debe pesar entre 1 byte y 3 MB' }])
+  })
+})
+
+describe('Voy en camino (seguimiento en vivo)', () => {
+  const item = (type: SyncItem['type']): SyncItem => ({ clientId: type, type, orderId: 'o1', payload: {}, deviceTime: '' })
+  it('pasa a En camino sin esperar al servidor, y al iniciar pasa a En ejecución', () => {
+    expect(effectiveStatus(order, workOf('o1', []))).toBe('SCHEDULED')
+    expect(effectiveStatus(order, workOf('o1', [item('EN_ROUTE')]))).toBe('EN_ROUTE')
+    expect(effectiveStatus(order, workOf('o1', [item('EN_ROUTE'), item('START')]))).toBe('IN_PROGRESS')
+  })
+})
+
+describe('trackedOrder', () => {
+  const item = (type: SyncItem['type'], orderId: string): SyncItem => ({ clientId: type + orderId, type, orderId, payload: {}, deviceTime: '' })
+  it('solo comparte la ubicación de la orden en camino o en ejecución', () => {
+    const other = { ...order, id: 'o2' }
+    expect(trackedOrder([order, other], [])).toBeNull()
+    expect(trackedOrder([order, other], [item('EN_ROUTE', 'o2')])?.id).toBe('o2')
+    expect(trackedOrder([{ ...order, status: 'FINALIZED' }], [item('START', 'o1')])).toBeNull()
   })
 })

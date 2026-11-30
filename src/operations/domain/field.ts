@@ -34,7 +34,7 @@ export interface TechnicianCard {
   licenseExpiresOn: string | null; licenseStatus: LicenseStatus | null
 }
 
-export type SyncType = 'START' | 'INSPECTION' | 'SKIP_STATION' | 'APPLICATION' | 'NO_APPLICATION' | 'SIGNATURE' | 'FINALIZE'
+export type SyncType = 'EN_ROUTE' | 'START' | 'INSPECTION' | 'SKIP_STATION' | 'APPLICATION' | 'NO_APPLICATION' | 'SIGNATURE' | 'FINALIZE'
 
 /** Un elemento de la cola del teléfono (ADR-003). clientId hace idempotente el reenvío. */
 export interface SyncItem { clientId: string; type: SyncType; orderId: string; payload: Record<string, unknown>; deviceTime: string }
@@ -47,6 +47,8 @@ export type Signer = 'TECHNICIAN' | 'CUSTOMER'
 
 /** Lo que el técnico ya hizo en una orden, según lo registrado en el teléfono. */
 export interface OrderWork {
+  /** Tocó "Voy en camino": comparte su ubicación con el cliente. */
+  enRoute: boolean
   started: boolean
   finalized: boolean
   inspected: Set<string>
@@ -59,13 +61,14 @@ export interface OrderWork {
 
 export function workOf(orderId: string, journal: SyncItem[], photos: PendingPhoto[] = []): OrderWork {
   const w: OrderWork = {
-    started: false, finalized: false, inspected: new Set(), skipped: new Map(), applications: [],
+    enRoute: false, started: false, finalized: false, inspected: new Set(), skipped: new Map(), applications: [],
     noApplication: false, signers: new Map(), photos: photos.filter((p) => p.orderId === orderId).length,
   }
   for (const item of journal) {
     if (item.orderId !== orderId) continue
     const p = item.payload
     switch (item.type) {
+      case 'EN_ROUTE': w.enRoute = true; break
       case 'START': w.started = true; break
       case 'INSPECTION': w.inspected.add(String(p.stationId)); w.skipped.delete(String(p.stationId)); break
       case 'SKIP_STATION': w.skipped.set(String(p.stationId), String(p.reason)); w.inspected.delete(String(p.stationId)); break
@@ -82,6 +85,7 @@ export function workOf(orderId: string, journal: SyncItem[], photos: PendingPhot
 export function effectiveStatus(order: FieldOrder, work: OrderWork): OrderStatus {
   if (work.finalized || order.status === 'FINALIZED') return 'FINALIZED'
   if (work.started || order.status === 'IN_PROGRESS') return 'IN_PROGRESS'
+  if (work.enRoute && order.status === 'SCHEDULED') return 'EN_ROUTE'
   return order.status
 }
 
@@ -129,6 +133,14 @@ export function totalCaptures(type: StationType, data: InspectionData): number {
 }
 
 export const SYNC_LABEL: Record<SyncType, string> = {
-  START: 'Inicio del servicio', INSPECTION: 'Inspección', SKIP_STATION: 'Estación sin inspeccionar', APPLICATION: 'Producto aplicado',
+  EN_ROUTE: 'En camino', START: 'Inicio del servicio', INSPECTION: 'Inspección', SKIP_STATION: 'Estación sin inspeccionar', APPLICATION: 'Producto aplicado',
   NO_APPLICATION: 'Sin aplicación', SIGNATURE: 'Firma', FINALIZE: 'Cierre de la orden',
+}
+
+/** La orden cuya ubicación se comparte: la que va en camino o en ejecución (solo durante la visita). */
+export function trackedOrder(orders: FieldOrder[], journal: SyncItem[]): FieldOrder | null {
+  return orders.find((o) => {
+    const s = effectiveStatus(o, workOf(o.id, journal))
+    return s === 'EN_ROUTE' || s === 'IN_PROGRESS'
+  }) ?? null
 }

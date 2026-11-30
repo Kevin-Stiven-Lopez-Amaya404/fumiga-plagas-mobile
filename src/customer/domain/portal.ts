@@ -92,3 +92,15 @@ export const cop = (n: number) => new Intl.NumberFormat('es-CO', { style: 'curre
 export function daysToExpire(c: Certificate, today: string): number {
   return Math.round((Date.parse(c.validUntil + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86_400_000)
 }
+
+/** Seguimiento en vivo del técnico (operations GET /me/services/{id}/tracking). */
+export interface Tracking {
+  orderId: string; orderCode: string; status: 'EN_ROUTE' | 'IN_PROGRESS'; technicianName: string
+  siteName: string; siteAddress: string; lat: number; lng: number; accuracyM: number | null; recordedAt: string
+}
+
+/** "hace 2 min" desde la última posición. */
+export function ago(iso: string, now = Date.now()): string {
+  const min = Math.max(0, Math.round((now - Date.parse(iso)) / 60_000))
+  return min < 1 ? 'hace un momento' : min < 60 ? `hace ${min} min` : `hace ${Math.round(min / 60)} h`
+}

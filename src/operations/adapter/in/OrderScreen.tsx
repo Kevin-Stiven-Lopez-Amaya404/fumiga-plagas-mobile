@@ -5,10 +5,13 @@ import { effectiveStatus, missingToFinalize, workOf, type FieldOrder } from '../
 import { Badge, Button, Card, CardTitle, Icon, Info, Label, Muted, Progress, Screen, Stat, s } from '../../../shared/ui'
 import { colors } from '../../../theme'
 import { dayLabel, hhmm, STATUS_ICON, STATUS_LABEL, STATUS_TONE } from './format'
+import type { Sharing } from './liveLocation'
 import type { Nav } from './TechnicianApp'
 
 /** HU-TEC-003 (Stitch "Detalle de la orden"): sede, contacto, alcance, productos y EPP verificable antes de iniciar. */
-export function OrderScreen({ work, state, nav, order }: { work: FieldWork; state: FieldState; nav: Nav; order: FieldOrder }) {
+export function OrderScreen({ work, state, nav, order, sharing = 'off' }: {
+  work: FieldWork; state: FieldState; nav: Nav; order: FieldOrder; sharing?: Sharing
+}) {
   const progress = workOf(order.id, state.journal, state.photos)
   const status = effectiveStatus(order, progress)
   const done = progress.inspected.size + progress.skipped.size
@@ -24,10 +27,16 @@ export function OrderScreen({ work, state, nav, order }: { work: FieldWork; stat
     nav.go({ name: 'stations', orderId: order.id })
   }
 
-  const footer = status === 'SCHEDULED' || status === 'EN_ROUTE'
+  const footer = status === 'SCHEDULED'
+    ? <>
+        <Button label="Voy en camino" icon="truck-fast-outline" onPress={() => void work.record('EN_ROUTE', order.id)} />
+        <Button label="Ya llegué: iniciar servicio" variant="secondary" icon="clipboard-check-outline" disabled={!ppeReady} onPress={() => void start()} />
+        {!ppeReady && <Muted>Verifica tu EPP para poder iniciar.</Muted>}
+      </>
+    : status === 'EN_ROUTE'
     ? <>
         {!ppeReady && <Muted>Verifica tu EPP para poder iniciar.</Muted>}
-        <Button label="Iniciar servicio" icon="clipboard-check-outline" disabled={!ppeReady} onPress={() => void start()} />
+        <Button label="Ya llegué: iniciar servicio" icon="clipboard-check-outline" disabled={!ppeReady} onPress={() => void start()} />
       </>
     : status === 'IN_PROGRESS'
       ? <>
@@ -53,6 +62,16 @@ export function OrderScreen({ work, state, nav, order }: { work: FieldWork; stat
         </View>
         <Muted>{order.serviceType}</Muted>
       </Card>
+
+      {(status === 'EN_ROUTE' || status === 'IN_PROGRESS') && (
+        <Card tone={sharing === 'denied' ? 'alert' : 'soft'}>
+          <Info icon={sharing === 'denied' ? 'map-marker-off-outline' : 'map-marker-radius-outline'}>
+            {sharing === 'denied'
+              ? 'Sin permiso de ubicación: el cliente no puede ver por dónde vas. Actívalo en los ajustes del teléfono.'
+              : 'Compartiendo tu ubicación con el cliente mientras dure la visita. Se apaga al finalizar la orden.'}
+          </Info>
+        </Card>
+      )}
 
       <Card>
         <CardTitle icon="map-marker-outline">Dirección del servicio</CardTitle>

@@ -4,8 +4,10 @@ import { View } from 'react-native'
 import type { Session } from '../../../iam/domain/session'
 import { TabBar } from '../../../shared/ui'
 import { FieldWork, useFieldState } from '../../application/fieldWork'
+import { trackedOrder } from '../../domain/field'
 import { asyncStorageKv } from '../out/asyncStorageKv'
-import { httpFieldApi } from '../out/httpFieldApi'
+import { httpFieldApi, httpLocationApi } from '../out/httpFieldApi'
+import { useLiveLocation } from './liveLocation'
 import { discardPhoto } from '../out/photoFiles'
 import { MyOrdersScreen } from './MyOrdersScreen'
 import { PhotosScreen } from './PhotosScreen'
@@ -37,6 +39,8 @@ export function TechnicianApp({ session, onLogout }: { session: Session; onLogou
     now: () => new Date().toISOString(),
   }), [session])
   const state = useFieldState(work)
+  const locationApi = useMemo(() => httpLocationApi(session.accessToken), [session])
+  const sharing = useLiveLocation(locationApi, state.day ? trackedOrder(state.day.orders, state.journal) : null)
   const [stack, setStack] = useState<Route[]>([{ name: 'orders' }])
 
   useEffect(() => { void work.load().then(() => work.syncNow()) }, [work])
@@ -59,7 +63,7 @@ export function TechnicianApp({ session, onLogout }: { session: Session; onLogou
     case 'photos': screen = <PhotosScreen {...props} order={order!} stationId={route.stationId} />; break
     case 'sync': screen = <SyncScreen {...props} session={session} />; break
     case 'profile': screen = <ProfileScreen state={state} session={session} onLogout={onLogout} />; break
-    case 'order': screen = <OrderScreen {...props} order={order!} />; break
+    case 'order': screen = <OrderScreen {...props} order={order!} sharing={sharing} />; break
     case 'stations': screen = <StationsScreen {...props} order={order!} />; break
     case 'inspect': screen = <InspectionScreen {...props} order={order!} stationId={route.stationId} />; break
     case 'products': screen = <ProductsScreen {...props} order={order!} />; break
