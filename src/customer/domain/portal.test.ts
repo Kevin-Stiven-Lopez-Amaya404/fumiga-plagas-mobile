@@ -1,4 +1,4 @@
-import { daysToExpire, nextVisit, sitesOf, type ServiceOrder } from './portal'
+import { daysToExpire, nextVisit, sitesOf, whatsappNumber, type ServiceOrder } from './portal'
 
 const order = (id: string, date: string, status: ServiceOrder['status'], siteId = 's1', siteName = 'Bodega 42') => ({
   id, code: id, date, slotStart: '09:00:00', slotEnd: '11:00:00', status, serviceType: 'MIP', customerId: 'c', siteId, technicianId: null,
@@ -21,5 +21,12 @@ describe('portal del cliente (HU-CLI-001/004)', () => {
 describe('daysToExpire (RN-DOC-07)', () => {
   it('cuenta los días que faltan', () => {
     expect(daysToExpire({ validUntil: '2026-12-29' } as Parameters<typeof daysToExpire>[0], '2026-11-29')).toBe(30)
+  })
+})
+
+describe('whatsappNumber', () => {
+  it('agrega el 57 a un celular colombiano y quita espacios', () => {
+    expect(whatsappNumber('317 703 2257')).toBe('573177032257')
+    expect(whatsappNumber('+57 317 703 2257')).toBe('573177032257')
   })
 })

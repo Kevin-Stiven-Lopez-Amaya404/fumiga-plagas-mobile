@@ -1,10 +1,15 @@
-import type { Alert, Certificate, Indicators, Invoice, ServiceDetail, ServiceOrder } from '../domain/portal'
+import type { Alert, Certificate, Company, FumiplagasContact, Indicators, Invoice, ServiceDetail, ServiceOrder } from '../domain/portal'
 
 /** Lo que el portal del cliente lee de operations, documents y billing (por el gateway, siempre limitado a su empresa). */
 export interface PortalApi {
   services(): Promise<ServiceOrder[]>
   service(id: string): Promise<ServiceDetail>
-  indicators(): Promise<Indicators>
+  /** siteId: una sede; sin él, todas las que su usuario puede ver. */
+  indicators(siteId?: string): Promise<Indicators>
+  company(): Promise<Company>
+  contact(): Promise<FumiplagasContact>
+  /** Foto de un servicio con la cabecera de sesión, para <Image source>. */
+  photo(orderId: string, photoId: string): { uri: string; headers: Record<string, string> }
   certificates(): Promise<Certificate[]>
   /** Abre o comparte el PDF del certificado. */
   openCertificate(c: Certificate): Promise<void>
