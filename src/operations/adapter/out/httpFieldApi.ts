@@ -1,6 +1,6 @@
 import { Platform } from 'react-native'
 import { API_URL } from '../../../shared/config'
-import { OfflineError, SessionExpiredError, type FieldApi } from '../../application/ports'
+import { OfflineError, SessionExpiredError, type FieldApi, type LocationApi } from '../../application/ports'
 import type { FieldDay, SyncResult } from '../../domain/field'
 
 // shortcut: DTOs escritos a mano segun operations-service; generarlos con openapi-typescript cuando exista operations.yaml.
@@ -45,6 +45,19 @@ export function httpFieldApi(token: string): FieldApi {
       const q = new URLSearchParams({ photoId: p.photoId, takenAt: p.takenAt })
       if (p.stationId) q.set('stationId', p.stationId)
       await call(`/orders/${p.orderId}/photos?${q}`, { method: 'POST', body: form })
+    },
+  }
+}
+
+export function httpLocationApi(token: string): LocationApi {
+  return {
+    async report(orderId, p) {
+      const res = await fetch(`${API_URL}/api/v1/me/location`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId, ...p }),
+      })
+      return res.status !== 409 // 409: la orden ya no está activa
     },
   }
 }

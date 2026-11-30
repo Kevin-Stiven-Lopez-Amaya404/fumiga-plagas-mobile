@@ -7,6 +7,12 @@ export interface FieldApi {
   uploadPhoto(photo: PendingPhoto): Promise<void>
 }
 
+/** Seguimiento en vivo: no pasa por la cola sin conexión (una posición vieja no sirve). */
+export interface LocationApi {
+  /** false: la orden ya no está en camino ni en ejecución; dejar de enviar. */
+  report(orderId: string, p: { lat: number; lng: number; accuracyM: number | null; recordedAt: string }): Promise<boolean>
+}
+
 /** Almacenamiento local que sobrevive a cerrar la app (la cola sin conexión vive aquí). */
 export interface KeyValueStore {
   get(key: string): Promise<string | null>

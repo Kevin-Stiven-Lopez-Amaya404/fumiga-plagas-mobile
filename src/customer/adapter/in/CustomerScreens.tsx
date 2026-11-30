@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Image, Linking, Pressable, Text, View } from 'react-native'
 import { firstName, type Session } from '../../../iam/domain/session'
 import { dayLabel, hhmm, todayIso } from '../../../operations/adapter/in/format'
@@ -6,11 +6,12 @@ import { STATION_LABEL } from '../../../operations/domain/field'
 import {
   Badge, Button, Card, CardTitle, Chips, Choice, Icon, Info, Input, Label, Muted, Progress, Screen, Stat, initials, s,
 } from '../../../shared/ui'
+import { OsmMap } from '../../../shared/OsmMap'
 import { useLoad } from '../../../shared/useLoad'
 import { colors } from '../../../theme'
 import type { PortalApi } from '../../application/ports'
 import {
-  ALERT_STATUS_LABEL, cop, daysToExpire, FREQUENCY_LABEL, INVOICE_LABEL, nextVisit, SEVERITY_LABEL, sitesOf, SPECIES_LABEL,
+  ago, ALERT_STATUS_LABEL, cop, daysToExpire, FREQUENCY_LABEL, INVOICE_LABEL, nextVisit, SEVERITY_LABEL, sitesOf, SPECIES_LABEL,
   STATUS_LABEL, VALIDITY_LABEL, whatsappNumber, type Alert, type Certificate, type Company,
 } from '../../domain/portal'
 import type { CustomerNav } from './CustomerApp'
@@ -117,6 +118,11 @@ export function HomeScreen({ api, nav, session }: { api: PortalApi; nav: Custome
               <Text style={[s.h2, { fontSize: 18 }]}>{dayLabel(next.date)}</Text>
               <Text style={{ color: colors.accent, fontWeight: '700' }}>{next.site.siteName}</Text>
               <Muted>{hhmm(next.slotStart)}–{hhmm(next.slotEnd)}</Muted>
+              {(next.status === 'EN_ROUTE' || next.status === 'IN_PROGRESS') && (
+                <Pressable accessibilityRole="button" onPress={() => nav.go({ name: 'tracking', order: { id: next.id, code: next.code, siteName: next.site.siteName } })}>
+                  <Text style={{ color: colors.accent, fontWeight: '700' }}>Ver dónde va el técnico ›</Text>
+                </Pressable>
+              )}
             </> : <Muted>{services.loading ? 'Cargando…' : 'Sin visitas programadas'}</Muted>}
           </Card>
         </View>
@@ -206,6 +212,10 @@ export function ServicesScreen({ api, nav, session }: { api: PortalApi; nav: Cus
               <Info icon="map-marker-outline">{o.site.siteName}</Info>
               <Info icon="calendar-outline">{dayLabel(o.date)} · {hhmm(o.slotStart)}</Info>
             </View>
+            {active && (
+              <Button label="Seguimiento en vivo" icon="map-marker-radius-outline"
+                onPress={() => nav.go({ name: 'tracking', order: { id: o.id, code: o.code, siteName: o.site.siteName } })} />
+            )}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {o.status === 'FINALIZED' && (
                 <View style={{ flex: 1 }}><Button label="Ver certificado" variant="soft" icon="file-certificate-outline" onPress={() => nav.tab('certificates')} /></View>
@@ -548,6 +558,43 @@ export function AccountScreen({ api, session, onLogout }: { api: PortalApi; sess
       </Card>
       <Button label="Cerrar sesión" variant="danger" icon="logout" onPress={onLogout} />
       <Text style={{ textAlign: 'center', color: colors.onSurfaceVariant, fontSize: 12 }}>Fumiplagas Institucionales · Neiva, Huila</Text>
+    </Screen>
+  )
+}
+
+/** Stitch "Seguimiento en vivo": dónde va el técnico que viene a tu sede (solo durante la visita). */
+export function TrackingScreen({ api, nav, order }: { api: PortalApi; nav: CustomerNav; order: { id: string; code: string; siteName: string } }) {
+  const [tick, setTick] = useState(0)
+  const { data, error, loading } = useLoad(() => api.tracking(order.id), [api, order.id, tick])
+  useEffect(() => {
+    const id = setInterval(() => setTick((n) => n + 1), 15_000) // la app del técnico envía cada ~30 s
+    return () => clearInterval(id)
+  }, [])
+
+  return (
+    <Screen title="Seguimiento en vivo" subtitle={`${order.code} · ${order.siteName}`} onBack={nav.back}>
+      {error && <Card tone="alert"><Text style={{ color: colors.error }}>{error}</Text></Card>}
+      {!data && !loading && !error && (
+        <Card tone="soft">
+          <Info icon="map-marker-question-outline">El técnico aún no comparte su ubicación. Aparecerá aquí cuando salga hacia tu sede.</Info>
+        </Card>
+      )}
+      {data && <>
+        <OsmMap lat={data.lat} lng={data.lng} label={`Ubicación de ${data.technicianName}`} />
+        <Card>
+          <View style={s.row}>
+            <Badge label={data.status === 'EN_ROUTE' ? 'En camino' : 'En tu sede'} tone={data.status === 'EN_ROUTE' ? 'warn' : 'ok'}
+              icon={data.status === 'EN_ROUTE' ? 'truck-fast-outline' : 'map-marker-check-outline'} />
+            <Muted>Actualizado {ago(data.recordedAt)}</Muted>
+          </View>
+          <Text style={[s.h2, { fontSize: 19 }]}>{data.technicianName}</Text>
+          <Info icon="map-marker-outline">Hacia {data.siteName} · {data.siteAddress}</Info>
+          {data.accuracyM != null && data.accuracyM > 200 && <Muted>Ubicación aproximada (±{data.accuracyM} m).</Muted>}
+        </Card>
+        <Button label="Abrir en Google Maps" variant="soft" icon="map-outline"
+          onPress={() => void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${data.lat},${data.lng}`)} />
+      </>}
+      <Muted>Por privacidad, la ubicación del técnico solo se comparte mientras va en camino o está en tu sede, y se borra al terminar el servicio.</Muted>
     </Screen>
   )
 }
