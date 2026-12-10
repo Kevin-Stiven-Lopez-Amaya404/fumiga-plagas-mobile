@@ -11,8 +11,8 @@ import { useLoad } from '../../../shared/useLoad'
 import { colors } from '../../../theme'
 import type { PortalApi } from '../../application/ports'
 import {
-  ago, ALERT_STATUS_LABEL, cop, daysToExpire, FREQUENCY_LABEL, INVOICE_LABEL, nextVisit, SEVERITY_LABEL, sitesOf, SPECIES_LABEL,
-  STATUS_LABEL, VALIDITY_LABEL, whatsappNumber, type Alert, type Certificate, type Company,
+  ago, ALERT_STATUS_LABEL, cop, daysToExpire, FREQUENCY_LABEL, INVOICE_LABEL, nextVisit, rescheduleRequest, SEVERITY_LABEL, sitesOf, SPECIES_LABEL,
+  STATUS_LABEL, VALIDITY_LABEL, whatsappNumber, type Alert, type Certificate, type Company, type ServiceOrder,
 } from '../../domain/portal'
 import type { CustomerNav } from './CustomerApp'
 
@@ -217,6 +217,9 @@ export function ServicesScreen({ api, nav, session }: { api: PortalApi; nav: Cus
                 onPress={() => nav.go({ name: 'tracking', order: { id: o.id, code: o.code, siteName: o.site.siteName } })} />
             )}
             <View style={{ flexDirection: 'row', gap: 8 }}>
+              {o.status === 'SCHEDULED' && (
+                <View style={{ flex: 1 }}><Button label="Modificar fecha" variant="soft" icon="calendar-edit" onPress={() => nav.go({ name: 'reschedule', order: o })} /></View>
+              )}
               {o.status === 'FINALIZED' && (
                 <View style={{ flex: 1 }}><Button label="Ver certificado" variant="soft" icon="file-certificate-outline" onPress={() => nav.tab('certificates')} /></View>
               )}
@@ -455,6 +458,45 @@ export function IndicatorsScreen({ api, nav }: { api: PortalApi; nav: CustomerNa
 }
 
 /** HU-CLI-004 / HU-CLI-006: pedir una revisión o un servicio (le llega al administrador como alerta). */
+/** Stitch "Modificar fecha": el cliente propone otra fecha; el administrador la confirma y reprograma la orden. */
+export function RescheduleScreen({ api, nav, order }: { api: PortalApi; nav: CustomerNav; order: ServiceOrder }) {
+  const [wanted, setWanted] = useState("")
+  const [reason, setReason] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
+  const sent = result?.ok === true
+
+  async function send() {
+    setBusy(true)
+    try {
+      const a = await api.requestReview(rescheduleRequest(order, wanted, reason))
+      setResult({ ok: true, text: `Recibimos tu solicitud (${a.code}). Te confirmaremos la nueva fecha.` })
+    } catch (e) {
+      setResult({ ok: false, text: e instanceof Error ? e.message : "No se pudo enviar" })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Screen title="Modificar fecha" subtitle={order.code} onBack={nav.back}
+      footer={sent ? <Button label="Volver a mis servicios" onPress={nav.back} />
+        : <Button label={busy ? "Enviando…" : "Enviar solicitud"} icon="send" disabled={busy || !wanted.trim()} onPress={() => void send()} />}>
+      {result && <Card tone={result.ok ? undefined : "alert"}><Text style={{ color: result.ok ? colors.accent : colors.error, fontWeight: "600" }}>{result.text}</Text></Card>}
+      <Card>
+        <Text style={[s.h2, { fontSize: 17 }]}>{order.serviceType}</Text>
+        <Info icon="map-marker-outline">{order.site.siteName}</Info>
+        <Info icon="calendar-outline">Fecha actual: {dayLabel(order.date)} · {hhmm(order.slotStart)}</Info>
+      </Card>
+      {!sent && <Card>
+        <Input label="¿Qué fecha y hora te sirven?" value={wanted} onChangeText={setWanted} placeholder="Ej.: martes 15 de diciembre en la mañana" />
+        <Input label="Motivo (opcional)" value={reason} onChangeText={setReason} multiline />
+        <Muted>La fecha no cambia hasta que Fumiplagas Institucionales la confirme.</Muted>
+      </Card>}
+    </Screen>
+  )
+}
+
 export function RequestScreen({ api, nav, about }: { api: PortalApi; nav: CustomerNav; about?: Alert }) {
   const services = useLoad(() => api.services(), [api])
   const sites = services.data ? sitesOf(services.data) : []

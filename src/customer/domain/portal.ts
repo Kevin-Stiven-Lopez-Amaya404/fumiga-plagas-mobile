@@ -86,6 +86,20 @@ export function sitesOf(services: ServiceOrder[]): { id: string; name: string }[
   return [...seen].map(([id, name]) => ({ id, name }))
 }
 
+/**
+ * Stitch "Mis servicios" → "Modificar fecha": el cliente no cambia la agenda, pide el cambio.
+ * Llega al administrador como solicitud (alerta de cliente) con la fecha actual y la que propone.
+ */
+export function rescheduleRequest(o: ServiceOrder, wanted: string, reason: string) {
+  const why = reason.trim() ? ` Motivo: ${reason.trim()}.` : ""
+  return {
+    siteId: o.siteId,
+    title: `Cambio de fecha ${o.code}`,
+    description: `Fecha programada: ${o.date} ${o.slotStart.slice(0, 5)}. Fecha que propone el cliente: ${wanted.trim()}.${why}`,
+    urgent: false,
+  }
+}
+
 export const cop = (n: number) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(n)
 
 /** RN-DOC-07: aviso cuando faltan 30 dias o menos para que venza un certificado vigente. */
