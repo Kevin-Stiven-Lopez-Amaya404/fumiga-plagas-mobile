@@ -4,7 +4,7 @@ import { firstName, type Session } from '../../../iam/domain/session'
 import { dayLabel, hhmm, todayIso } from '../../../operations/adapter/in/format'
 import { STATION_LABEL } from '../../../operations/domain/field'
 import {
-  Badge, Button, Card, CardTitle, Chips, Choice, Icon, Info, Input, Label, Muted, Progress, Screen, Stat, initials, s,
+  Badge, Button, Card, CardTitle, Chips, Choice, Icon, Info, Input, Label, Muted, Progress, Screen, Stat, Toggle, initials, s,
 } from '../../../shared/ui'
 import { OsmMap } from '../../../shared/OsmMap'
 import { useLoad } from '../../../shared/useLoad'
@@ -12,7 +12,7 @@ import { colors } from '../../../theme'
 import type { PortalApi } from '../../application/ports'
 import {
   ago, ALERT_STATUS_LABEL, cop, daysToExpire, FREQUENCY_LABEL, INVOICE_LABEL, nextVisit, SEVERITY_LABEL, sitesOf, SPECIES_LABEL,
-  STATUS_LABEL, VALIDITY_LABEL, whatsappNumber, type Alert, type Certificate, type Company,
+  STATUS_LABEL, VALIDITY_LABEL, whatsappNumber, type Alert, type Certificate, type Company, type NotificationPrefs,
 } from '../../domain/portal'
 import type { CustomerNav } from './CustomerApp'
 
@@ -494,6 +494,32 @@ export function RequestScreen({ api, nav, about }: { api: PortalApi; nav: Custom
 }
 
 /** HU-CLI-007 (Stitch "Perfil"): su empresa, plan, sedes, contacto con Fumiplagas, cuentas de cobro y salir. */
+/** HU-CLI-007 (Stitch "Configuración"): avisos por correo a los contactos de la empresa. Se guarda al tocar. */
+export function NotificationPrefsCard({ api }: { api: PortalApi }) {
+  const { data, error, reload } = useLoad(() => api.notificationPrefs(), [api])
+  const [prefs, setPrefs] = useState<NotificationPrefs | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const shown = prefs ?? data
+  async function change(next: NotificationPrefs) {
+    const before = shown
+    setPrefs(next)
+    setProblem(null)
+    try { setPrefs(await api.saveNotificationPrefs(next)) }
+    catch (e) { setPrefs(before); setProblem(e instanceof Error ? e.message : "No se pudo guardar") }
+  }
+  return (
+    <Card>
+      <CardTitle icon="bell-ring-outline">Avisos por correo</CardTitle>
+      <Muted>Llegan a los correos de contacto de tu empresa.</Muted>
+      <Problem error={error ?? problem} onRetry={() => void reload()} />
+      {shown && <>
+        <Toggle label="Cuando el técnico va en camino" value={shown.enRouteEmail} onChange={(v) => void change({ ...shown, enRouteEmail: v })} />
+        <Toggle label="Cuando un certificado está por vencer" value={shown.certificateExpiringEmail} onChange={(v) => void change({ ...shown, certificateExpiringEmail: v })} />
+      </>}
+    </Card>
+  )
+}
+
 export function AccountScreen({ api, session, onLogout }: { api: PortalApi; session: Session; onLogout: () => void }) {
   const invoices = useLoad(() => api.invoices(), [api])
   const company = useLoad(() => api.company(), [api])
@@ -556,6 +582,7 @@ export function AccountScreen({ api, session, onLogout }: { api: PortalApi; sess
           </View>
         ))}
       </Card>
+      <NotificationPrefsCard api={api} />
       <Button label="Cerrar sesión" variant="danger" icon="logout" onPress={onLogout} />
       <Text style={{ textAlign: 'center', color: colors.onSurfaceVariant, fontSize: 12 }}>Fumiplagas Institucionales · Neiva, Huila</Text>
     </Screen>

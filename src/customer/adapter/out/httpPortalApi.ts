@@ -51,5 +51,9 @@ export function httpPortalApi(token: string): PortalApi {
     alerts: async () => (await call<{ alert: Alert }[]>('/alerts')).map((v) => v.alert),
     requestReview: (input) => call('/me/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) }),
     invoices: () => call('/invoices'),
+    notificationPrefs: () => call('/notifications/preferences'),
+    saveNotificationPrefs: (p) => call('/notifications/preferences', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p),
+    }),
   }
 }

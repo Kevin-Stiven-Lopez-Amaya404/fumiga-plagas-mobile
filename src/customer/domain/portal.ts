@@ -12,6 +12,9 @@ export interface ServiceDetail {
   photos: { id: string; stationId: string | null; takenAt: string }[]
 }
 
+/** HU-CLI-007: correos que la empresa quiere recibir (notifications-service). */
+export interface NotificationPrefs { enRouteEmail: boolean; certificateExpiringEmail: boolean }
+
 export type Validity = 'VALID' | 'EXPIRED' | 'REVOKED'
 export interface Certificate {
   id: string; number: string; orderCode: string; orderId: string; siteName: string
