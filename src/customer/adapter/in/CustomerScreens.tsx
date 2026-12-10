@@ -494,7 +494,9 @@ export function RequestScreen({ api, nav, about }: { api: PortalApi; nav: Custom
 }
 
 /** HU-CLI-007 (Stitch "Perfil"): su empresa, plan, sedes, contacto con Fumiplagas, cuentas de cobro y salir. */
-export function AccountScreen({ api, session, onLogout }: { api: PortalApi; session: Session; onLogout: () => void }) {
+export function AccountScreen({ api, session, onLogout, onChangePassword }: {
+  api: PortalApi; session: Session; onLogout: () => void; onChangePassword: () => void
+}) {
   const invoices = useLoad(() => api.invoices(), [api])
   const company = useLoad(() => api.company(), [api])
   const contact = useLoad(() => api.contact(), [api])
@@ -556,6 +558,7 @@ export function AccountScreen({ api, session, onLogout }: { api: PortalApi; sess
           </View>
         ))}
       </Card>
+      <Button label="Cambiar contraseña" variant="secondary" icon="lock-reset" onPress={onChangePassword} />
       <Button label="Cerrar sesión" variant="danger" icon="logout" onPress={onLogout} />
       <Text style={{ textAlign: 'center', color: colors.onSurfaceVariant, fontSize: 12 }}>Fumiplagas Institucionales · Neiva, Huila</Text>
     </Screen>
