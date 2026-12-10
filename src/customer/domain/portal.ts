@@ -1,7 +1,8 @@
 // Dominio del portal del cliente en la app (R3/R4): tipos de operations, documents y billing, y reglas de presentacion.
 import type { FieldOrder, OrderStatus } from '../../operations/domain/field'
 
-export type ServiceOrder = FieldOrder & { customerId: string; siteId: string; technicianId: string | null }
+/** technicianName: solo en la lista /me/services (operations). */
+export type ServiceOrder = FieldOrder & { customerId: string; siteId: string; technicianId: string | null; technicianName?: string | null }
 
 export interface ServiceDetail {
   order: ServiceOrder
