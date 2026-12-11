@@ -72,7 +72,8 @@ export function HomeScreen({ api, nav, session }: { api: PortalApi; nav: Custome
   const c = company.data
 
   return (
-    <Screen title="Fumiplagas" brand={brand(session, nav, c)}>
+    <Screen title="Fumiplagas" brand={brand(session, nav, c)}
+      onRefresh={() => Promise.all([services.reload(), ind.reload(), certs.reload(), company.reload()])}>
       <Problem error={services.error ?? ind.error} onRetry={() => { void services.reload(); void ind.reload() }} />
       <Card>
         <View style={s.row}>
@@ -184,7 +185,7 @@ export function ServicesScreen({ api, nav, session }: { api: PortalApi; nav: Cus
   const count = (g: string) => bySite.filter((o) => g === 'ALL' || group(o) === g).length
 
   return (
-    <Screen title="Mis servicios" brand={brand(session, nav)}>
+    <Screen title="Mis servicios" brand={brand(session, nav)} onRefresh={reload}>
       <Button label="Solicitar nuevo servicio" icon="plus-circle-outline" onPress={() => nav.go({ name: 'request' })} />
       <Problem error={error} onRetry={() => void reload()} />
       {sites.length > 1 && <>
@@ -211,6 +212,7 @@ export function ServicesScreen({ api, nav, session }: { api: PortalApi; nav: Cus
             <View style={{ backgroundColor: '#eef4fa', borderRadius: 12, padding: 12, gap: 6 }}>
               <Info icon="map-marker-outline">{o.site.siteName}</Info>
               <Info icon="calendar-outline">{dayLabel(o.date)} · {hhmm(o.slotStart)}</Info>
+              <Info icon="account-hard-hat-outline">Técnico: {o.technicianName ?? "por asignar"}</Info>
             </View>
             {active && (
               <Button label="Seguimiento en vivo" icon="map-marker-radius-outline"
@@ -229,6 +231,40 @@ export function ServicesScreen({ api, nav, session }: { api: PortalApi; nav: Cus
         )
       })}
     </Screen>
+  )
+}
+
+const STARS = [1, 2, 3, 4, 5].map((n) => ({ value: n, label: '★'.repeat(n) }))
+
+/** El cliente califica el servicio finalizado una sola vez; sirve para medir a los técnicos. */
+function RatingCard({ api, orderId }: { api: PortalApi; orderId: string }) {
+  const { data, error, loading, reload } = useLoad(() => api.rating(orderId), [api, orderId])
+  const [stars, setStars] = useState(0)
+  const [comment, setComment] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  async function send() {
+    setBusy(true)
+    setProblem(null)
+    try { await api.rate(orderId, stars, comment.trim()); await reload() }
+    catch (e) { setProblem(e instanceof Error ? e.message : 'No se pudo enviar') }
+    finally { setBusy(false) }
+  }
+  if (loading && !data) return null
+  return (
+    <Card>
+      <CardTitle icon="star-outline">Califica el servicio</CardTitle>
+      {data ? <>
+        <Text style={{ fontSize: 22, color: colors.accent }} accessibilityLabel={`${data.stars} de 5 estrellas`}>{'★'.repeat(data.stars)}{'☆'.repeat(5 - data.stars)}</Text>
+        {data.comment && <Muted>{data.comment}</Muted>}
+        <Muted>¡Gracias por tu calificación!</Muted>
+      </> : <>
+        <Choice label="¿Cómo fue el servicio?" options={STARS} value={stars} onChange={setStars} />
+        <Input label="Comentario (opcional)" value={comment} onChangeText={setComment} maxLength={500} multiline />
+        <Problem error={error ?? problem} onRetry={() => void reload()} />
+        <Button label={busy ? 'Enviando…' : 'Enviar calificación'} disabled={stars === 0 || busy} onPress={() => void send()} />
+      </>}
+    </Card>
   )
 }
 
@@ -281,8 +317,9 @@ export function ServiceScreen({ api, nav, id }: { api: PortalApi; nav: CustomerN
         </Card>
         <Card>
           <CardTitle icon="draw">Firmas</CardTitle>
-          {data.signatures.map((sg) => <Muted key={sg.signer}>{sg.signer === 'TECHNICIAN' ? 'Técnico' : 'Cliente'}: {sg.signerName}</Muted>)}
+          {data.signatures.map((sg) => <Muted key={sg.signer}>{sg.signer === 'TECHNICIAN' ? 'Técnico' : 'Cliente'}: {sg.signerName}{sg.signerRole ? ` (${sg.signerRole})` : ''}</Muted>)}
         </Card>
+        <RatingCard api={api} orderId={o.id} />
       </>}
     </Screen>
   )
@@ -303,7 +340,7 @@ export function CertificatesScreen({ api, nav, session }: { api: PortalApi; nav:
     try { await api.openCertificate(c) } catch (e) { setProblem(e instanceof Error ? e.message : 'No se pudo abrir') } finally { setBusy(null) }
   }
   return (
-    <Screen title="Reportes y certificados" brand={brand(session, nav)}>
+    <Screen title="Reportes y certificados" brand={brand(session, nav)} onRefresh={reload}>
       <Muted>Documentación técnica oficial de tus servicios de fumigación.</Muted>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Stat value={valid} label="Certificados vigentes" tone="ok" />
@@ -357,7 +394,7 @@ export function AlertsScreen({ api, nav, session }: { api: PortalApi; nav: Custo
   const high = open.filter((a) => a.severity === 'HIGH').length
 
   return (
-    <Screen title="Alertas" brand={brand(session, nav)}>
+    <Screen title="Alertas" brand={brand(session, nav)} onRefresh={reload}>
       <Problem error={error} onRetry={() => void reload()} />
       <Card>
         <Label>Monitoreo de tus sedes</Label>
@@ -415,7 +452,7 @@ export function IndicatorsScreen({ api, nav }: { api: PortalApi; nav: CustomerNa
   const change = totalPrev ? Math.round(((totalNow - totalPrev) / totalPrev) * 100) : null
 
   return (
-    <Screen title="Indicadores" subtitle="Control de plagas de este mes" onBack={nav.back}>
+    <Screen title="Indicadores" subtitle="Control de plagas de este mes" onBack={nav.back} onRefresh={() => Promise.all([all.reload(), ind.reload()])}>
       <Chips label="Sede" value={site} onChange={setSite}
         options={[{ value: 'ALL', label: 'Consolidado' }, ...(all.data?.sites ?? []).map((x) => ({ value: x.siteId, label: x.siteName }))]} />
       <Problem error={ind.error} onRetry={() => void ind.reload()} />
@@ -536,14 +573,17 @@ export function RequestScreen({ api, nav, about }: { api: PortalApi; nav: Custom
 }
 
 /** HU-CLI-007 (Stitch "Perfil"): su empresa, plan, sedes, contacto con Fumiplagas, cuentas de cobro y salir. */
-export function AccountScreen({ api, session, onLogout }: { api: PortalApi; session: Session; onLogout: () => void }) {
+export function AccountScreen({ api, session, onLogout, onChangePassword }: {
+  api: PortalApi; session: Session; onLogout: () => void; onChangePassword: () => void
+}) {
   const invoices = useLoad(() => api.invoices(), [api])
   const company = useLoad(() => api.company(), [api])
   const contact = useLoad(() => api.contact(), [api])
   const c = company.data
   const fp = contact.data
   return (
-    <Screen title="Mi perfil" brand={{ who: c?.customer.legalName ?? 'Portal clientes' }}>
+    <Screen title="Mi perfil" brand={{ who: c?.customer.legalName ?? 'Portal clientes' }}
+      onRefresh={() => Promise.all([invoices.reload(), company.reload(), contact.reload()])}>
       <Card>
         <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
           <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
@@ -598,6 +638,7 @@ export function AccountScreen({ api, session, onLogout }: { api: PortalApi; sess
           </View>
         ))}
       </Card>
+      <Button label="Cambiar contraseña" variant="secondary" icon="lock-reset" onPress={onChangePassword} />
       <Button label="Cerrar sesión" variant="danger" icon="logout" onPress={onLogout} />
       <Text style={{ textAlign: 'center', color: colors.onSurfaceVariant, fontSize: 12 }}>Fumiplagas Institucionales · Neiva, Huila</Text>
     </Screen>

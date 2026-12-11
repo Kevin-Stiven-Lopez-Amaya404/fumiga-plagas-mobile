@@ -15,7 +15,7 @@ const GROUP: Record<OrderStatus, Filter> = {
 const RANK: Record<Filter, number> = { IN_PROGRESS: 0, PENDING: 1, DONE: 2, ALL: 3 }
 
 /** Stitch "Mis órdenes": filtros por estado e historial de las últimas dos semanas. */
-export function MyOrdersScreen({ state, nav, session }: { work: FieldWork; state: FieldState; nav: Nav; session: Session }) {
+export function MyOrdersScreen({ work, state, nav, session }: { work: FieldWork; state: FieldState; nav: Nav; session: Session }) {
   const [filter, setFilter] = useState<Filter>('ALL')
   const rows = (state.day?.orders ?? []).filter((o) => o.status !== 'CANCELLED').map((o) => {
     const group = GROUP[effectiveStatus(o, workOf(o.id, state.journal, state.photos))]
@@ -27,7 +27,7 @@ export function MyOrdersScreen({ state, nav, session }: { work: FieldWork; state
     || (a.group === 'DONE' ? -1 : 1) * (a.o.date + a.o.slotStart).localeCompare(b.o.date + b.o.slotStart))
 
   return (
-    <Screen title="Mis órdenes" brand={techBrand(state.day?.me?.code, session.fullName, 'Mis órdenes', () => nav.tab('profile'))}>
+    <Screen title="Mis órdenes" onRefresh={async () => { await work.syncNow(); await work.refresh() }} brand={techBrand(state.day?.me?.code, session.fullName, 'Mis órdenes', () => nav.tab('profile'))}>
       <Chips label="Filtrar órdenes" value={filter} onChange={setFilter} options={[
         { value: 'ALL', label: `Todas (${count('ALL')})` },
         { value: 'PENDING', label: `Pendientes (${count('PENDING')})` },
