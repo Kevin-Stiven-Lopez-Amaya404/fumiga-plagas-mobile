@@ -14,7 +14,7 @@ export interface ServiceDetail {
 }
 
 /** HU-CLI-007: correos que la empresa quiere recibir (notifications-service). */
-export interface NotificationPrefs { enRouteEmail: boolean; certificateExpiringEmail: boolean }
+export interface NotificationPrefs { enRouteEmail: boolean; certificateExpiringEmail: boolean; monthlySummaryEmail: boolean }
 
 /** Calificación que el cliente da a un servicio finalizado (operations /me/services/{id}/rating). */
 export interface Rating { stars: number; comment: string | null; ratedAt: string }

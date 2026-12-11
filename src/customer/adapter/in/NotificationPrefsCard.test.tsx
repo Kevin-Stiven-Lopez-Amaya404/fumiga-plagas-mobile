@@ -6,7 +6,7 @@ import { NotificationPrefsCard } from './CustomerScreens'
 jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: () => null }))
 
 function api(save: PortalApi['saveNotificationPrefs']) {
-  return { notificationPrefs: async () => ({ enRouteEmail: true, certificateExpiringEmail: true }), saveNotificationPrefs: save } as unknown as PortalApi
+  return { notificationPrefs: async () => ({ enRouteEmail: true, certificateExpiringEmail: true, monthlySummaryEmail: true }), saveNotificationPrefs: save } as unknown as PortalApi
 }
 
 describe('Avisos por correo (HU-CLI-007)', () => {
@@ -15,7 +15,7 @@ describe('Avisos por correo (HU-CLI-007)', () => {
     await render(<NotificationPrefsCard api={api(save)} />)
     await screen.findByText('Cuando el técnico va en camino')
     await fireEvent.press(screen.getAllByRole('radio', { name: 'No' })[0])
-    expect(save).toHaveBeenCalledWith({ enRouteEmail: false, certificateExpiringEmail: true })
+    expect(save).toHaveBeenCalledWith({ enRouteEmail: false, certificateExpiringEmail: true, monthlySummaryEmail: true })
     await waitFor(() => expect(screen.getAllByRole('radio', { name: 'No' })[0].props.accessibilityState.selected).toBe(true))
   })
 
