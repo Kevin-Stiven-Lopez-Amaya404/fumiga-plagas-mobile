@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons'
-import type { ComponentProps, ReactNode } from 'react'
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
+import { useState, type ComponentProps, type ReactNode } from 'react'
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
 import { colors } from '../theme'
 
 // Componentes al estilo del diseño de Stitch (diseno/export-1..3), con la marca de Fumiplagas Institucionales.
@@ -17,10 +17,14 @@ const logo = require('../../assets/logo.png')
  * Pantalla con encabezado. Con `brand` muestra el logo y "quién · sección" (como en Stitch);
  * con `onBack`, una flecha para volver.
  */
-export function Screen({ title, subtitle, onBack, children, footer, brand }: {
+export function Screen({ title, subtitle, onBack, children, footer, brand, onRefresh }: {
   title: string; subtitle?: string; onBack?: () => void; children: ReactNode; footer?: ReactNode
   brand?: { who: string; initials?: string; onAvatar?: () => void }
+  /** Deslizar hacia abajo para actualizar (listas). */
+  onRefresh?: () => Promise<unknown>
 }) {
+  const [refreshing, setRefreshing] = useState(false)
+  const pull = onRefresh && (() => { setRefreshing(true); void onRefresh().finally(() => setRefreshing(false)) })
   return (
     <View style={s.screen}>
       <View style={s.header}>
@@ -39,7 +43,8 @@ export function Screen({ title, subtitle, onBack, children, footer, brand }: {
           </Pressable>
         ) : null}
       </View>
-      <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+      <ScrollView testID="screen-body" contentContainerStyle={s.body} keyboardShouldPersistTaps="handled"
+        refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={[colors.primary]} tintColor={colors.primary} /> : undefined}>{children}</ScrollView>
       {footer ? <View style={s.footer}>{footer}</View> : null}
     </View>
   )

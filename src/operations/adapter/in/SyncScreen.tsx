@@ -16,7 +16,7 @@ export function SyncScreen({ work, state, nav, session }: { work: FieldWork; sta
   const orderOf = (id: string) => state.day?.orders.find((o) => o.id === id)
 
   return (
-    <Screen title="Sincronización" brand={techBrand(state.day?.me?.code, session.fullName, 'Sincronización', () => nav.tab('profile'))}
+    <Screen title="Sincronización" onRefresh={async () => { await work.syncNow(); await work.refresh() }} brand={techBrand(state.day?.me?.code, session.fullName, 'Sincronización', () => nav.tab('profile'))}
       footer={<Button label={state.syncing ? 'Sincronizando…' : offline ? 'Reintentar conexión y subir' : 'Sincronizar ahora'} icon="sync"
         disabled={state.syncing} onPress={() => void work.syncNow()} />}>
       {offline ? (

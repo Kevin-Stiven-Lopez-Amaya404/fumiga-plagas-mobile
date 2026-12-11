@@ -72,7 +72,8 @@ export function HomeScreen({ api, nav, session }: { api: PortalApi; nav: Custome
   const c = company.data
 
   return (
-    <Screen title="Fumiplagas" brand={brand(session, nav, c)}>
+    <Screen title="Fumiplagas" brand={brand(session, nav, c)}
+      onRefresh={() => Promise.all([services.reload(), ind.reload(), certs.reload(), company.reload()])}>
       <Problem error={services.error ?? ind.error} onRetry={() => { void services.reload(); void ind.reload() }} />
       <Card>
         <View style={s.row}>
@@ -184,7 +185,7 @@ export function ServicesScreen({ api, nav, session }: { api: PortalApi; nav: Cus
   const count = (g: string) => bySite.filter((o) => g === 'ALL' || group(o) === g).length
 
   return (
-    <Screen title="Mis servicios" brand={brand(session, nav)}>
+    <Screen title="Mis servicios" brand={brand(session, nav)} onRefresh={reload}>
       <Button label="Solicitar nuevo servicio" icon="plus-circle-outline" onPress={() => nav.go({ name: 'request' })} />
       <Problem error={error} onRetry={() => void reload()} />
       {sites.length > 1 && <>
@@ -336,7 +337,7 @@ export function CertificatesScreen({ api, nav, session }: { api: PortalApi; nav:
     try { await api.openCertificate(c) } catch (e) { setProblem(e instanceof Error ? e.message : 'No se pudo abrir') } finally { setBusy(null) }
   }
   return (
-    <Screen title="Reportes y certificados" brand={brand(session, nav)}>
+    <Screen title="Reportes y certificados" brand={brand(session, nav)} onRefresh={reload}>
       <Muted>Documentación técnica oficial de tus servicios de fumigación.</Muted>
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <Stat value={valid} label="Certificados vigentes" tone="ok" />
@@ -390,7 +391,7 @@ export function AlertsScreen({ api, nav, session }: { api: PortalApi; nav: Custo
   const high = open.filter((a) => a.severity === 'HIGH').length
 
   return (
-    <Screen title="Alertas" brand={brand(session, nav)}>
+    <Screen title="Alertas" brand={brand(session, nav)} onRefresh={reload}>
       <Problem error={error} onRetry={() => void reload()} />
       <Card>
         <Label>Monitoreo de tus sedes</Label>
@@ -448,7 +449,7 @@ export function IndicatorsScreen({ api, nav }: { api: PortalApi; nav: CustomerNa
   const change = totalPrev ? Math.round(((totalNow - totalPrev) / totalPrev) * 100) : null
 
   return (
-    <Screen title="Indicadores" subtitle="Control de plagas de este mes" onBack={nav.back}>
+    <Screen title="Indicadores" subtitle="Control de plagas de este mes" onBack={nav.back} onRefresh={() => Promise.all([all.reload(), ind.reload()])}>
       <Chips label="Sede" value={site} onChange={setSite}
         options={[{ value: 'ALL', label: 'Consolidado' }, ...(all.data?.sites ?? []).map((x) => ({ value: x.siteId, label: x.siteName }))]} />
       <Problem error={ind.error} onRetry={() => void ind.reload()} />
@@ -539,7 +540,8 @@ export function AccountScreen({ api, session, onLogout, onChangePassword }: {
   const c = company.data
   const fp = contact.data
   return (
-    <Screen title="Mi perfil" brand={{ who: c?.customer.legalName ?? 'Portal clientes' }}>
+    <Screen title="Mi perfil" brand={{ who: c?.customer.legalName ?? 'Portal clientes' }}
+      onRefresh={() => Promise.all([invoices.reload(), company.reload(), contact.reload()])}>
       <Card>
         <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
           <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
