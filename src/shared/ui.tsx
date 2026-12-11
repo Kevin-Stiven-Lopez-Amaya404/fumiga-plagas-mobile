@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons'
 import { useState, type ComponentProps, type ReactNode } from 'react'
-import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
+import { Image, KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
 import { colors } from '../theme'
 
 // Componentes al estilo del diseño de Stitch (diseno/export-1..3), con la marca de Fumiplagas Institucionales.
@@ -26,7 +26,8 @@ export function Screen({ title, subtitle, onBack, children, footer, brand, onRef
   const [refreshing, setRefreshing] = useState(false)
   const pull = onRefresh && (() => { setRefreshing(true); void onRefresh().finally(() => setRefreshing(false)) })
   return (
-    <View style={s.screen}>
+    // Android es edge-to-edge: sin behavior el teclado tapa los campos y el botón del pie (docs Expo "Keyboard handling")
+    <KeyboardAvoidingView behavior="padding" style={s.screen}>
       <View style={s.header}>
         {onBack ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Volver" onPress={onBack} style={s.back} hitSlop={12}>
@@ -46,7 +47,7 @@ export function Screen({ title, subtitle, onBack, children, footer, brand, onRef
       <ScrollView testID="screen-body" contentContainerStyle={s.body} keyboardShouldPersistTaps="handled"
         refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={[colors.primary]} tintColor={colors.primary} /> : undefined}>{children}</ScrollView>
       {footer ? <View style={s.footer}>{footer}</View> : null}
-    </View>
+    </KeyboardAvoidingView>
   )
 }
 

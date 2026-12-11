@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Image, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { colors } from '../../../theme'
 import type { AuthGateway } from '../../application/ports'
 import { useLogin } from '../../application/useLogin'
@@ -27,7 +27,8 @@ export function LoginScreen({ gateway, onLogin }: { gateway: AuthGateway; onLogi
 
   if (forgot) {
     return (
-      <View style={styles.screen}>
+      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+      <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
         <View style={styles.card}>
           <Text style={styles.heading}>Recuperar clave</Text>
           {forgot === 'sent' ? (
@@ -50,12 +51,14 @@ export function LoginScreen({ gateway, onLogin }: { gateway: AuthGateway; onLogi
             <Text style={styles.link}>Volver a iniciar sesión</Text>
           </Pressable>
         </View>
-      </View>
+      </ScrollView>
+      </KeyboardAvoidingView>
     )
   }
 
   return (
-    <View style={styles.screen}>
+    <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+    <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
       <View style={styles.brand}>
         <Image source={require('../../../../assets/logo.png')} style={styles.logo} accessibilityLabel="Fumiplagas Institucionales" />
       </View>
@@ -87,12 +90,14 @@ export function LoginScreen({ gateway, onLogin }: { gateway: AuthGateway; onLogi
         )}
       </View>
       <Text style={styles.foot}>© 2026 Fumiplagas Institucionales</Text>
-    </View>
+    </ScrollView>
+    </KeyboardAvoidingView>
   )
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surface, justifyContent: 'center', padding: 16 },
+  fill: { flex: 1, backgroundColor: colors.surface },
+  screen: { flexGrow: 1, backgroundColor: colors.surface, justifyContent: 'center', padding: 16 },
   brand: { alignItems: 'center', marginBottom: 24 },
   logo: { width: 160, height: 160, resizeMode: 'contain' },
   card: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: colors.outlineVariant, borderTopWidth: 4, borderTopColor: colors.accent, padding: 20 },
