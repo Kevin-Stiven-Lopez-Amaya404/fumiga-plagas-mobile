@@ -16,12 +16,14 @@ import { InspectionScreen } from './InspectionScreen'
 import { OrderScreen } from './OrderScreen'
 import { OrdersScreen } from './OrdersScreen'
 import { ProductsScreen } from './ProductsScreen'
+import { ChangePasswordScreen } from '../../../iam/adapter/in/ChangePasswordScreen'
+import { changePassword } from '../../../iam/adapter/out/httpChangePassword'
 import { ProfileScreen } from './ProfileScreen'
 import { StationsScreen } from './StationsScreen'
 import { SyncScreen } from './SyncScreen'
 
 export type Route =
-  | { name: 'orders' } | { name: 'myorders' } | { name: 'sync' } | { name: 'profile' }
+  | { name: 'orders' } | { name: 'myorders' } | { name: 'sync' } | { name: 'profile' } | { name: 'password' }
   | { name: 'photos'; orderId: string; stationId: string | null }
   | { name: 'order'; orderId: string } | { name: 'stations'; orderId: string }
   | { name: 'inspect'; orderId: string; stationId: string }
@@ -62,7 +64,9 @@ export function TechnicianApp({ session, onLogout }: { session: Session; onLogou
     case 'myorders': screen = <MyOrdersScreen {...props} session={session} />; break
     case 'photos': screen = <PhotosScreen {...props} order={order!} stationId={route.stationId} />; break
     case 'sync': screen = <SyncScreen {...props} session={session} />; break
-    case 'profile': screen = <ProfileScreen state={state} session={session} onLogout={onLogout} />; break
+    case 'profile': screen = <ProfileScreen state={state} session={session} onLogout={onLogout} onChangePassword={() => nav.go({ name: 'password' })} />; break
+    case 'password': screen = <ChangePasswordScreen fullName={session.fullName} onBack={nav.back}
+      onChange={(current, next) => changePassword(session.accessToken, current, next)} />; break
     case 'order': screen = <OrderScreen {...props} order={order!} sharing={sharing} />; break
     case 'stations': screen = <StationsScreen {...props} order={order!} />; break
     case 'inspect': screen = <InspectionScreen {...props} order={order!} stationId={route.stationId} />; break

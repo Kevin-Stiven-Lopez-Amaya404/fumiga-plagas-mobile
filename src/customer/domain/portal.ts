@@ -1,19 +1,23 @@
 // Dominio del portal del cliente en la app (R3/R4): tipos de operations, documents y billing, y reglas de presentacion.
 import type { FieldOrder, OrderStatus } from '../../operations/domain/field'
 
-export type ServiceOrder = FieldOrder & { customerId: string; siteId: string; technicianId: string | null }
+/** technicianName: solo en la lista /me/services (operations). */
+export type ServiceOrder = FieldOrder & { customerId: string; siteId: string; technicianId: string | null; technicianName?: string | null }
 
 export interface ServiceDetail {
   order: ServiceOrder
   inspections: { stationId: string; stationType: string; data: Record<string, unknown> }[]
   skippedStations: Record<string, string>
   applications: { productName: string; registryNumber: string; lotNumber: string; quantity: number; unit: string; area: string | null }[]
-  signatures: { signer: string; signerName: string }[]
+  signatures: { signer: string; signerName: string; signerRole?: string | null }[]
   photos: { id: string; stationId: string | null; takenAt: string }[]
 }
 
 /** HU-CLI-007: correos que la empresa quiere recibir (notifications-service). */
 export interface NotificationPrefs { enRouteEmail: boolean; certificateExpiringEmail: boolean }
+
+/** Calificación que el cliente da a un servicio finalizado (operations /me/services/{id}/rating). */
+export interface Rating { stars: number; comment: string | null; ratedAt: string }
 
 export type Validity = 'VALID' | 'EXPIRED' | 'REVOKED'
 export interface Certificate {
@@ -87,6 +91,20 @@ export function sitesOf(services: ServiceOrder[]): { id: string; name: string }[
   const seen = new Map<string, string>()
   for (const s of services) if (!seen.has(s.siteId)) seen.set(s.siteId, s.site.siteName)
   return [...seen].map(([id, name]) => ({ id, name }))
+}
+
+/**
+ * Stitch "Mis servicios" → "Modificar fecha": el cliente no cambia la agenda, pide el cambio.
+ * Llega al administrador como solicitud (alerta de cliente) con la fecha actual y la que propone.
+ */
+export function rescheduleRequest(o: ServiceOrder, wanted: string, reason: string) {
+  const why = reason.trim() ? ` Motivo: ${reason.trim()}.` : ""
+  return {
+    siteId: o.siteId,
+    title: `Cambio de fecha ${o.code}`,
+    description: `Fecha programada: ${o.date} ${o.slotStart.slice(0, 5)}. Fecha que propone el cliente: ${wanted.trim()}.${why}`,
+    urgent: false,
+  }
 }
 
 export const cop = (n: number) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(n)

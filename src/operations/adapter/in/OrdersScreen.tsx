@@ -20,7 +20,7 @@ export function OrdersScreen({ work, state, nav, session }: { work: FieldWork; s
   const offline = !!state.error
 
   return (
-    <Screen title={`Hola, ${firstName(session.fullName)}`}
+    <Screen title={`Hola, ${firstName(session.fullName)}`} onRefresh={async () => { await work.syncNow(); await work.refresh() }}
       brand={techBrand(state.day?.me?.code, session.fullName, 'Inicio', () => nav.tab('profile'))}>
       <Text style={{ color: colors.onSurfaceVariant, fontSize: 15 }}>{dayLabel(today).replace(/^./, (c) => c.toUpperCase())}</Text>
       {!state.day && <Muted>{state.syncing ? 'Descargando tus órdenes…' : 'Aún no hay órdenes descargadas. Conéctate y sincroniza.'}</Muted>}

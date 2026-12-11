@@ -1,4 +1,4 @@
-import { daysToExpire, nextVisit, sitesOf, whatsappNumber, type ServiceOrder } from './portal'
+import { daysToExpire, nextVisit, rescheduleRequest, sitesOf, whatsappNumber, type ServiceOrder } from './portal'
 
 const order = (id: string, date: string, status: ServiceOrder['status'], siteId = 's1', siteName = 'Bodega 42') => ({
   id, code: id, date, slotStart: '09:00:00', slotEnd: '11:00:00', status, serviceType: 'MIP', customerId: 'c', siteId, technicianId: null,
@@ -28,5 +28,16 @@ describe('whatsappNumber', () => {
   it('agrega el 57 a un celular colombiano y quita espacios', () => {
     expect(whatsappNumber('317 703 2257')).toBe('573177032257')
     expect(whatsappNumber('+57 317 703 2257')).toBe('573177032257')
+  })
+})
+
+describe('Modificar fecha (Stitch "Mis servicios")', () => {
+  it('arma la solicitud con la fecha actual, la propuesta y el motivo', () => {
+    const r = rescheduleRequest(order('OS-2026-129', '2026-12-15', 'SCHEDULED', 's9'), ' jueves 18 en la tarde ', ' inventario ')
+    expect(r).toEqual({
+      siteId: 's9', urgent: false, title: 'Cambio de fecha OS-2026-129',
+      description: 'Fecha programada: 2026-12-15 09:00. Fecha que propone el cliente: jueves 18 en la tarde. Motivo: inventario.',
+    })
+    expect(rescheduleRequest(order('x', '2026-12-15', 'SCHEDULED'), 'lunes', '').description).not.toContain('Motivo')
   })
 })
