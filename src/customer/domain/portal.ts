@@ -8,9 +8,12 @@ export interface ServiceDetail {
   inspections: { stationId: string; stationType: string; data: Record<string, unknown> }[]
   skippedStations: Record<string, string>
   applications: { productName: string; registryNumber: string; lotNumber: string; quantity: number; unit: string; area: string | null }[]
-  signatures: { signer: string; signerName: string }[]
+  signatures: { signer: string; signerName: string; signerRole?: string | null }[]
   photos: { id: string; stationId: string | null; takenAt: string }[]
 }
+
+/** Calificación que el cliente da a un servicio finalizado (operations /me/services/{id}/rating). */
+export interface Rating { stars: number; comment: string | null; ratedAt: string }
 
 export type Validity = 'VALID' | 'EXPIRED' | 'REVOKED'
 export interface Certificate {

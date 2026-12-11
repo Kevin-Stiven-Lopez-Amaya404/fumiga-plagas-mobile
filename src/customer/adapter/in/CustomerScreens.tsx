@@ -229,6 +229,40 @@ export function ServicesScreen({ api, nav, session }: { api: PortalApi; nav: Cus
   )
 }
 
+const STARS = [1, 2, 3, 4, 5].map((n) => ({ value: n, label: '★'.repeat(n) }))
+
+/** El cliente califica el servicio finalizado una sola vez; sirve para medir a los técnicos. */
+function RatingCard({ api, orderId }: { api: PortalApi; orderId: string }) {
+  const { data, error, loading, reload } = useLoad(() => api.rating(orderId), [api, orderId])
+  const [stars, setStars] = useState(0)
+  const [comment, setComment] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  async function send() {
+    setBusy(true)
+    setProblem(null)
+    try { await api.rate(orderId, stars, comment.trim()); await reload() }
+    catch (e) { setProblem(e instanceof Error ? e.message : 'No se pudo enviar') }
+    finally { setBusy(false) }
+  }
+  if (loading && !data) return null
+  return (
+    <Card>
+      <CardTitle icon="star-outline">Califica el servicio</CardTitle>
+      {data ? <>
+        <Text style={{ fontSize: 22, color: colors.accent }} accessibilityLabel={`${data.stars} de 5 estrellas`}>{'★'.repeat(data.stars)}{'☆'.repeat(5 - data.stars)}</Text>
+        {data.comment && <Muted>{data.comment}</Muted>}
+        <Muted>¡Gracias por tu calificación!</Muted>
+      </> : <>
+        <Choice label="¿Cómo fue el servicio?" options={STARS} value={stars} onChange={setStars} />
+        <Input label="Comentario (opcional)" value={comment} onChangeText={setComment} maxLength={500} multiline />
+        <Problem error={error ?? problem} onRetry={() => void reload()} />
+        <Button label={busy ? 'Enviando…' : 'Enviar calificación'} disabled={stars === 0 || busy} onPress={() => void send()} />
+      </>}
+    </Card>
+  )
+}
+
 /** HU-CLI-002: detalle de un servicio (resultado por estación, productos, firmas y fotos). */
 export function ServiceScreen({ api, nav, id }: { api: PortalApi; nav: CustomerNav; id: string }) {
   const { data, error, reload } = useLoad(() => api.service(id), [api, id])
@@ -278,8 +312,9 @@ export function ServiceScreen({ api, nav, id }: { api: PortalApi; nav: CustomerN
         </Card>
         <Card>
           <CardTitle icon="draw">Firmas</CardTitle>
-          {data.signatures.map((sg) => <Muted key={sg.signer}>{sg.signer === 'TECHNICIAN' ? 'Técnico' : 'Cliente'}: {sg.signerName}</Muted>)}
+          {data.signatures.map((sg) => <Muted key={sg.signer}>{sg.signer === 'TECHNICIAN' ? 'Técnico' : 'Cliente'}: {sg.signerName}{sg.signerRole ? ` (${sg.signerRole})` : ''}</Muted>)}
         </Card>
+        <RatingCard api={api} orderId={o.id} />
       </>}
     </Screen>
   )
