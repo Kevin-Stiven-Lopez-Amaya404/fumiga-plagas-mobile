@@ -594,6 +594,7 @@ export function NotificationPrefsCard({ api }: { api: PortalApi }) {
       {shown && <>
         <Toggle label="Cuando el técnico va en camino" value={shown.enRouteEmail} onChange={(v) => void change({ ...shown, enRouteEmail: v })} />
         <Toggle label="Cuando un certificado está por vencer" value={shown.certificateExpiringEmail} onChange={(v) => void change({ ...shown, certificateExpiringEmail: v })} />
+        <Toggle label="Resumen del mes (el día 1)" value={shown.monthlySummaryEmail} onChange={(v) => void change({ ...shown, monthlySummaryEmail: v })} />
       </>}
     </Card>
   )
