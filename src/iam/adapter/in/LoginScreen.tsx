@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ActivityIndicator, Image, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { colors } from '../../../theme'
 import type { AuthGateway } from '../../application/ports'
 import { useLogin } from '../../application/useLogin'
@@ -27,8 +28,7 @@ export function LoginScreen({ gateway, onLogin }: { gateway: AuthGateway; onLogi
 
   if (forgot) {
     return (
-      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
-      <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView style={styles.fill} contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled" bottomOffset={24}>
         <View style={styles.card}>
           <Text style={styles.heading}>Recuperar clave</Text>
           {forgot === 'sent' ? (
@@ -51,14 +51,12 @@ export function LoginScreen({ gateway, onLogin }: { gateway: AuthGateway; onLogi
             <Text style={styles.link}>Volver a iniciar sesión</Text>
           </Pressable>
         </View>
-      </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
     )
   }
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={styles.fill}>
-    <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+    <KeyboardAwareScrollView style={styles.fill} contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled" bottomOffset={24}>
       <View style={styles.brand}>
         <Image source={require('../../../../assets/logo.png')} style={styles.logo} accessibilityLabel="Fumiplagas Institucionales" />
       </View>
@@ -90,16 +88,16 @@ export function LoginScreen({ gateway, onLogin }: { gateway: AuthGateway; onLogi
         )}
       </View>
       <Text style={styles.foot}>© 2026 Fumiplagas Institucionales</Text>
-    </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAwareScrollView>
   )
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.surface },
-  screen: { flexGrow: 1, backgroundColor: colors.surface, justifyContent: 'center', padding: 16 },
-  brand: { alignItems: 'center', marginBottom: 24 },
-  logo: { width: 160, height: 160, resizeMode: 'contain' },
+  // Arriba, no centrado: los campos quedan en la mitad de arriba, lejos del teclado
+  screen: { flexGrow: 1, backgroundColor: colors.surface, padding: 16, paddingTop: 56 },
+  brand: { alignItems: 'center', marginBottom: 16 },
+  logo: { width: 96, height: 96, resizeMode: 'contain' },
   card: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: colors.outlineVariant, borderTopWidth: 4, borderTopColor: colors.accent, padding: 20 },
   heading: { fontSize: 22, fontWeight: '700', color: colors.onSurface, textAlign: 'center' },
   hint: { color: colors.onSurfaceVariant, textAlign: 'center', marginBottom: 16 },
