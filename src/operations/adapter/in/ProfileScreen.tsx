@@ -12,7 +12,9 @@ const LICENSE: Record<LicenseStatus, { label: string; tone: 'ok' | 'warn' | 'err
 }
 
 /** HU-TEC-010: mi perfil y el vencimiento de mi CAP. */
-export function ProfileScreen({ state, session, onLogout }: { state: FieldState; session: Session; onLogout: () => void }) {
+export function ProfileScreen({ state, session, onLogout, onChangePassword }: {
+  state: FieldState; session: Session; onLogout: () => void; onChangePassword: () => void
+}) {
   const waiting = state.pending.length + state.photos.length
   const me = state.day?.me
   const license = me?.licenseStatus ? LICENSE[me.licenseStatus] : null
@@ -39,6 +41,7 @@ export function ProfileScreen({ state, session, onLogout }: { state: FieldState;
             </>}
       </Card>
       {waiting > 0 && <Muted>Tienes {waiting} registro(s) sin enviar. Quedan guardados en este teléfono y se envían cuando vuelvas a entrar.</Muted>}
+      <Button label="Cambiar contraseña" variant="secondary" icon="lock-reset" onPress={onChangePassword} />
       <Button label="Cerrar sesión" variant="danger" icon="logout" onPress={onLogout} />
       <Text style={{ textAlign: 'center', color: colors.onSurfaceVariant, fontSize: 12 }}>Fumiplagas Institucionales · Neiva, Huila</Text>
     </Screen>
