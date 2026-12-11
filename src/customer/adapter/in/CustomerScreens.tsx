@@ -211,6 +211,7 @@ export function ServicesScreen({ api, nav, session }: { api: PortalApi; nav: Cus
             <View style={{ backgroundColor: '#eef4fa', borderRadius: 12, padding: 12, gap: 6 }}>
               <Info icon="map-marker-outline">{o.site.siteName}</Info>
               <Info icon="calendar-outline">{dayLabel(o.date)} · {hhmm(o.slotStart)}</Info>
+              <Info icon="account-hard-hat-outline">Técnico: {o.technicianName ?? "por asignar"}</Info>
             </View>
             {active && (
               <Button label="Seguimiento en vivo" icon="map-marker-radius-outline"
