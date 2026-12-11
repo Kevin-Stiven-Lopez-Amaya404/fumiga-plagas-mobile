@@ -1,4 +1,4 @@
-import type { Rating, Alert, Certificate, Company, FumiplagasContact, Indicators, Tracking, Invoice, ServiceDetail, ServiceOrder } from '../domain/portal'
+import type { NotificationPrefs, Rating, Alert, Certificate, Company, FumiplagasContact, Indicators, Tracking, Invoice, ServiceDetail, ServiceOrder } from '../domain/portal'
 
 /** Lo que el portal del cliente lee de operations, documents y billing (por el gateway, siempre limitado a su empresa). */
 export interface PortalApi {
@@ -22,4 +22,6 @@ export interface PortalApi {
   alerts(): Promise<Alert[]>
   requestReview(input: { siteId: string; title: string; description: string; urgent: boolean }): Promise<Alert>
   invoices(): Promise<Invoice[]>
+  notificationPrefs(): Promise<NotificationPrefs>
+  saveNotificationPrefs(p: NotificationPrefs): Promise<NotificationPrefs>
 }
