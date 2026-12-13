@@ -1,7 +1,7 @@
 import { Platform } from 'react-native'
 import { API_URL } from '../../../shared/config'
 import { OfflineError, SessionExpiredError, type FieldApi, type LocationApi, type SurveyLink } from '../../application/ports'
-import type { FieldDay, SyncResult } from '../../domain/field'
+import type { FieldDay, LastReading, SyncResult } from '../../domain/field'
 
 // shortcut: DTOs escritos a mano segun operations-service; generarlos con openapi-typescript cuando exista operations.yaml.
 export function httpFieldApi(token: string): FieldApi {
@@ -36,6 +36,9 @@ export function httpFieldApi(token: string): FieldApi {
     },
     async surveyLink(orderId) {
       return (await (await call(`/me/orders/${orderId}/survey`)).json()) as SurveyLink
+    },
+    async lastReadings() {
+      return (await (await call('/me/last-readings')).json()) as LastReading[]
     },
     async uploadPhoto(p) {
       const form = new FormData()

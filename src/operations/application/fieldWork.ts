@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { SYNC_LABEL, type FieldDay, type PendingPhoto, type SyncItem, type SyncType } from '../domain/field'
+import { SYNC_LABEL, type FieldDay, type LastReading, type PendingPhoto, type SyncItem, type SyncType } from '../domain/field'
 import { OfflineError, SessionExpiredError, type FieldApi, type KeyValueStore } from './ports'
 
 export interface FieldState {
@@ -13,6 +13,8 @@ export interface FieldState {
   /** Lo que el servidor no aceptó, con su motivo (ya no cuenta en el progreso). */
   rejected: { what: string; orderId: string; reason: string }[]
   lastSyncAt: string | null
+  /** Última lectura de cada estación de cebo (por stationId), para precargar el peso inicial sin señal. */
+  readings?: Record<string, LastReading>
   syncing: boolean
   error: string | null
 }
@@ -57,7 +59,11 @@ export class FieldWork {
   async refresh(): Promise<void> {
     try {
       const day = await this.deps.api.myOrders()
-      await this.set({ day, downloadedAt: this.deps.now(), error: null })
+      // si falla, se sigue con las lecturas guardadas: no es motivo para no trabajar
+      const readings = await this.deps.api.lastReadings()
+        .then((list) => Object.fromEntries(list.map((r) => [r.stationId, r])))
+        .catch(() => this.state.readings)
+      await this.set({ day, readings, downloadedAt: this.deps.now(), error: null })
     } catch (e) {
       await this.set({ error: message(e) })
     }
