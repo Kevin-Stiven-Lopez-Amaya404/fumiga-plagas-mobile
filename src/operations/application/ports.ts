@@ -5,9 +5,13 @@ export interface FieldApi {
   myOrders(): Promise<FieldDay>
   sync(items: SyncItem[]): Promise<SyncResult[]>
   uploadPhoto(photo: PendingPhoto): Promise<void>
+  /** Cliente 2026-12-12: enlace firmado de la encuesta para mandarlo por WhatsApp (necesita señal). */
+  surveyLink(orderId: string): Promise<SurveyLink>
   /** FMP-SST-F-036: peso, rodenticida y fecha que dejó la última visita en cada estación de cebo. */
   lastReadings(): Promise<LastReading[]>
 }
+
+export interface SurveyLink { url: string; contactName: string | null; contactPhone: string | null; customerName: string }
 
 /** Seguimiento en vivo: no pasa por la cola sin conexión (una posición vieja no sirve). */
 export interface LocationApi {

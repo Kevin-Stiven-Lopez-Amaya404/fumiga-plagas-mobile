@@ -46,6 +46,10 @@ export class FieldWork {
     return () => { this.listeners.delete(listener) }
   }
 
+  surveyLink(orderId: string) {
+    return this.deps.api.surveyLink(orderId)
+  }
+
   async load(): Promise<void> {
     const raw = await this.deps.store.get(this.deps.storageKey)
     if (raw) this.set({ ...EMPTY, ...(JSON.parse(raw) as Partial<FieldState>), syncing: false, error: null }, false)

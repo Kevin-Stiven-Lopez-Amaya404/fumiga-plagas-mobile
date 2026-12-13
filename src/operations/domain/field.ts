@@ -117,6 +117,13 @@ export const COUNTERS: Record<'UV' | 'TP', Record<string, string>> = {
 }
 // Cliente 2026-12-12: qué evidencia de roedor encontró (FMP-SST-F-036: "presencia de heces o individuo").
 export const EVIDENCE = { NONE: 'Ninguna', ALIVE: 'Roedor vivo', DEAD: 'Roedor muerto', TRACES: 'Rastros o excremento', GNAWED: 'Cebo roído' } as const
+/** wa.me del contacto (celular colombiano de 10 dígitos → +57); sin número, WhatsApp deja elegir el chat. */
+export function whatsappUrl(phone: string | null, text: string): string {
+  let digits = (phone ?? '').replace(/\D/g, '')
+  if (digits.length === 10 && digits.startsWith('3')) digits = `57${digits}`
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
+}
+
 export const STATION_LABEL: Record<StationType, string> = { EC: 'Cebo roedores', UV: 'Luz UV voladores', TP: 'Pegamento rastreros' }
 
 export type InspectionData = Record<string, number | boolean | string>

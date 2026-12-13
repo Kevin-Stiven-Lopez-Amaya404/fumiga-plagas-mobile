@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Linking, Pressable, Text, View } from 'react-native'
 import type { FieldState, FieldWork } from '../../application/fieldWork'
-import { effectiveStatus, missingToFinalize, workOf, type FieldOrder } from '../../domain/field'
+import { OfflineError } from '../../application/ports'
+import { effectiveStatus, missingToFinalize, whatsappUrl, workOf, type FieldOrder } from '../../domain/field'
 import { Badge, Button, Card, CardTitle, Icon, Info, Label, Muted, Progress, Screen, Stat, s } from '../../../shared/ui'
 import { colors } from '../../../theme'
 import { dayLabel, hhmm, STATUS_ICON, STATUS_LABEL, STATUS_TONE } from './format'
@@ -20,6 +21,21 @@ export function OrderScreen({ work, state, nav, order, sharing = 'off' }: {
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const ppeReady = ppe.every((p) => checked.has(p))
   const zones = [...order.scope.reduce((m, st) => m.set(st.zone ?? 'Sin zona', (m.get(st.zone ?? 'Sin zona') ?? 0) + 1), new Map<string, number>())]
+
+  const [surveyError, setSurveyError] = useState<string | null>(null)
+  // Cliente 2026-12-12: al terminar, el técnico le manda la encuesta al contacto por WhatsApp (el correo sale solo).
+  async function sendSurvey() {
+    setSurveyError(null)
+    try {
+      const l = await work.surveyLink(order.id)
+      const hello = l.contactName ? `Hola, ${l.contactName}.` : 'Hola.'
+      await Linking.openURL(whatsappUrl(l.contactPhone, `${hello} Terminamos el servicio ${order.code} en ${order.site.siteName}. `
+        + `¿Nos ayuda calificándolo? Toma menos de un minuto: ${l.url}`))
+    } catch (e) {
+      setSurveyError(e instanceof OfflineError ? 'Se necesita señal para enviar la encuesta. Inténtalo de nuevo con conexión.'
+        : e instanceof Error ? e.message : 'No se pudo abrir WhatsApp')
+    }
+  }
 
   async function start() {
     // RN-OPS-12: queda registrado qué EPP confirmó el técnico al iniciar.
@@ -47,7 +63,12 @@ export function OrderScreen({ work, state, nav, order, sharing = 'off' }: {
             <View style={{ flex: 1 }}><Button label="Cierre" variant="secondary" icon="draw" onPress={() => nav.go({ name: 'closing', orderId: order.id })} /></View>
           </View>
         </>
-      : undefined
+      : status === 'FINALIZED'
+        ? <>
+            <Button label="Enviar encuesta por WhatsApp" icon="whatsapp" onPress={() => void sendSurvey()} />
+            {surveyError && <Muted>{surveyError}</Muted>}
+          </>
+        : undefined
 
   return (
     <Screen title={`Orden ${order.code}`} subtitle={order.site.customerName} onBack={nav.back} footer={footer}>

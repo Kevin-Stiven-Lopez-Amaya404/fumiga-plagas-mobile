@@ -1,4 +1,4 @@
-import { consumedPct, inspectionDefaults, rangeOf, totalCaptures } from './field'
+import { consumedPct, inspectionDefaults, rangeOf, totalCaptures, whatsappUrl } from './field'
 
 describe('inspección como los formatos en papel (FMP-SST-F-034 y F-036)', () => {
   it('el cebo precarga la lectura anterior y la lámpara arranca en 0 por especie', () => {
@@ -20,5 +20,13 @@ describe('inspección como los formatos en papel (FMP-SST-F-034 y F-036)', () =>
     expect(totalCaptures('EC', { evidence: 'DEAD' })).toBe(1)
     expect(totalCaptures('EC', { evidence: 'TRACES' })).toBe(0)
     expect(totalCaptures('UV', { flies: 150, moths: 8, midges: 2 })).toBe(160)
+  })
+})
+
+describe('encuesta por WhatsApp (cliente 2026-12-12)', () => {
+  it('arma el enlace wa.me con el celular colombiano y el texto', () => {
+    expect(whatsappUrl('300 123 4567', 'Hola y gracias')).toBe('https://wa.me/573001234567?text=Hola%20y%20gracias')
+    expect(whatsappUrl('+57 300-123-4567', 'x')).toBe('https://wa.me/573001234567?text=x')
+    expect(whatsappUrl(null, 'x')).toBe('https://wa.me/?text=x') // sin número: elige el chat
   })
 })
