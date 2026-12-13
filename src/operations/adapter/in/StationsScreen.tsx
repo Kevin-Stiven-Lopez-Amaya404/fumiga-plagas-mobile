@@ -30,6 +30,11 @@ export function StationsScreen({ state, nav, order }: { work: FieldWork; state: 
   const timeOf = new Map(state.journal.filter((i) => i.orderId === order.id && i.type === 'INSPECTION')
     .map((i) => [String(i.payload.stationId), new Date(i.deviceTime).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })]))
   const next = order.scope.find((x) => !progress.inspected.has(x.stationId) && !progress.skipped.has(x.stationId))
+  const zoneSummary = (zone: string) => {
+    const inZone = order.scope.filter((x) => x.zone === zone)
+    const done = inZone.filter((x) => progress.inspected.has(x.stationId) || progress.skipped.has(x.stationId)).length
+    return `${zone} · ${done} de ${inZone.length}`
+  }
   const me = state.day?.me
 
   return (
@@ -60,11 +65,15 @@ export function StationsScreen({ state, nav, order }: { work: FieldWork; state: 
 
       <Label>Lista de estaciones</Label>
       {order.scope.map((st, i) => {
+        // Cliente 2026-12-12: zonas. Título cuando cambia la zona (sin reordenar: "Siguiente" sigue el orden de la orden).
+        const zoneTitle = st.zone && st.zone !== order.scope[i - 1]?.zone ? zoneSummary(st.zone) : null
         const skipped = progress.skipped.get(st.stationId)
         const inspected = progress.inspected.has(st.stationId)
         const isNext = next?.stationId === st.stationId
         return (
-          <Card key={st.stationId} tone={isNext ? 'active' : undefined} onPress={() => open(st.qrCode)} accessibilityLabel={`Estación ${st.code}`}>
+          <View key={st.stationId} style={{ gap: 8 }}>
+          {zoneTitle && <Text style={[s.h2, { marginTop: 8 }]}>{zoneTitle}</Text>}
+          <Card tone={isNext ? 'active' : undefined} onPress={() => open(st.qrCode)} accessibilityLabel={`Estación ${st.code}`}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
                 backgroundColor: inspected ? colors.accentSoft : isNext ? colors.primary : skipped ? '#fff1c2' : '#eef4fa' }}>
@@ -76,13 +85,13 @@ export function StationsScreen({ state, nav, order }: { work: FieldWork; state: 
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={[s.h2, isNext && { color: colors.primary }]}>Estación {st.code}</Text>
                 <Badge label={STATION_LABEL[st.type]} />
-                {st.zone && <Muted>{st.zone}</Muted>}
                 {skipped && <Muted>No inspeccionada: {skipped}</Muted>}
               </View>
               {inspected && timeOf.get(st.stationId) ? <Badge label={timeOf.get(st.stationId)!} />
                 : isNext ? <Badge label="Siguiente" tone="ok" /> : null}
             </View>
           </Card>
+          </View>
         )
       })}
     </Screen>
