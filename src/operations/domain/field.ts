@@ -34,7 +34,7 @@ export interface TechnicianCard {
   licenseExpiresOn: string | null; licenseStatus: LicenseStatus | null
 }
 
-export type SyncType = 'EN_ROUTE' | 'START' | 'INSPECTION' | 'SKIP_STATION' | 'APPLICATION' | 'NO_APPLICATION' | 'SIGNATURE' | 'FINALIZE'
+export type SyncType = 'EN_ROUTE' | 'START' | 'INSPECTION' | 'SKIP_STATION' | 'APPLICATION' | 'NO_APPLICATION' | 'SIGNATURE' | 'FINDINGS' | 'FINALIZE'
 
 /** Un elemento de la cola del teléfono (ADR-003). clientId hace idempotente el reenvío. */
 export interface SyncItem { clientId: string; type: SyncType; orderId: string; payload: Record<string, unknown>; deviceTime: string }
@@ -57,12 +57,18 @@ export interface OrderWork {
   noApplication: boolean
   signers: Map<Signer, string>
   photos: number
+  /** FMP-SST-F-037: percepción de infestación marcada (HIGH|MEDIUM|LOW|NONE). */
+  infestation: string | null
 }
+
+// FMP-SST-F-037: percepción de infestación y tipo de control de cada aplicación
+export const INFESTATION = { HIGH: 'Alta', MEDIUM: 'Media', LOW: 'Baja', NONE: 'Sin evidencia' } as const
+export const CONTROL_TYPE = { CHEMICAL: 'Químico', PHYSICAL: 'Físico' } as const
 
 export function workOf(orderId: string, journal: SyncItem[], photos: PendingPhoto[] = []): OrderWork {
   const w: OrderWork = {
     enRoute: false, started: false, finalized: false, inspected: new Set(), skipped: new Map(), applications: [],
-    noApplication: false, signers: new Map(), photos: photos.filter((p) => p.orderId === orderId).length,
+    noApplication: false, signers: new Map(), photos: photos.filter((p) => p.orderId === orderId).length, infestation: null,
   }
   for (const item of journal) {
     if (item.orderId !== orderId) continue
@@ -75,6 +81,7 @@ export function workOf(orderId: string, journal: SyncItem[], photos: PendingPhot
       case 'APPLICATION': w.applications.push({ lotId: String(p.lotId), quantity: Number(p.quantity), area: (p.area as string) ?? null }); break
       case 'NO_APPLICATION': w.noApplication = true; break
       case 'SIGNATURE': w.signers.set(p.signer as Signer, String(p.signerName)); break
+      case 'FINDINGS': w.infestation = String(p.infestationLevel); break
       case 'FINALIZE': w.finalized = true; break
     }
   }
@@ -95,6 +102,8 @@ export function missingToFinalize(order: FieldOrder, work: OrderWork): string[] 
   const pending = order.scope.filter((s) => !work.inspected.has(s.stationId) && !work.skipped.has(s.stationId)).length
   if (pending > 0) missing.push(`${pending} estación(es) sin inspeccionar`)
   if (work.applications.length === 0 && !work.noApplication) missing.push("Registrar productos aplicados o marcar 'sin aplicación'")
+  // solo la app lo exige: el servidor acepta cierres de apps viejas que no lo envían
+  if (!work.infestation) missing.push('Percepción de infestación')
   if (!work.signers.has('TECHNICIAN')) missing.push('Firma del técnico')
   if (!work.signers.has('CUSTOMER')) missing.push('Firma del cliente')
   return missing
@@ -145,7 +154,7 @@ export function totalCaptures(type: StationType, data: InspectionData): number {
 
 export const SYNC_LABEL: Record<SyncType, string> = {
   EN_ROUTE: 'En camino', START: 'Inicio del servicio', INSPECTION: 'Inspección', SKIP_STATION: 'Estación sin inspeccionar', APPLICATION: 'Producto aplicado',
-  NO_APPLICATION: 'Sin aplicación', SIGNATURE: 'Firma', FINALIZE: 'Cierre de la orden',
+  NO_APPLICATION: 'Sin aplicación', SIGNATURE: 'Firma', FINDINGS: 'Infestación y hallazgos', FINALIZE: 'Cierre de la orden',
 }
 
 /** La orden cuya ubicación se comparte: la que va en camino o en ejecución (solo durante la visita). */
