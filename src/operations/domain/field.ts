@@ -108,14 +108,14 @@ export function findStation(order: FieldOrder, scanned: string): ScopeStation | 
 
 // ---------- RN-OPS-05: formulario según el tipo de estación ----------
 export const BAIT_LEVELS = [0, 25, 50, 75, 100] as const
-export const STATION_STATUS = { GOOD: 'Buena', DAMAGED: 'Dañada', MISSING: 'Faltante', REPLACED: 'Reemplazada' } as const
+export const STATION_STATUS = { GOOD: 'Buena', LOOSE: 'Suelta', DAMAGED: 'Dañada', MISSING: 'Faltante', REPLACED: 'Reemplazada' } as const
 export const LAMP_STATUS = { OK: 'OK', TUBE_BROKEN: 'Tubo roto', NEEDS_CLEANING: 'Requiere limpieza', BALLAST_FAILING: 'Falla balasto' } as const
 export const COUNTERS: Record<'UV' | 'TP', Record<string, string>> = {
-  UV: { flies: 'Moscas', mosquitoes: 'Zancudos', moths: 'Polillas', wasps: 'Avispas', others: 'Otros' },
+  // mismas columnas que el formato FMP-SST-F-034
+  UV: { flies: 'Moscas', mosquitoes: 'Zancudos', midges: 'Mosquitos', moths: 'Polillas', wasps: 'Avispas', others: 'Otros' },
   TP: { cockroaches: 'Cucarachas', ants: 'Hormigas', spiders: 'Arañas', others: 'Otros' },
 }
-// Cliente 2026-12-12: en lámparas el técnico elige un rango (se grafica) y en cebo, qué evidencia de roedor encontró.
-export const CATCH_RANGES = ['0', '1-25', '26-50', '51-75', '76-100', '100+'] as const
+// Cliente 2026-12-12: qué evidencia de roedor encontró (FMP-SST-F-036: "presencia de heces o individuo").
 export const EVIDENCE = { NONE: 'Ninguna', ALIVE: 'Roedor vivo', DEAD: 'Roedor muerto', TRACES: 'Rastros o excremento', GNAWED: 'Cebo roído' } as const
 /** wa.me del contacto (celular colombiano de 10 dígitos → +57); sin número, WhatsApp deja elegir el chat. */
 export function whatsappUrl(phone: string | null, text: string): string {
@@ -128,19 +128,34 @@ export const STATION_LABEL: Record<StationType, string> = { EC: 'Cebo roedores',
 
 export type InspectionData = Record<string, number | boolean | string>
 
-/** Valores iniciales válidos: el técnico solo cambia lo que encontró. */
-export function inspectionDefaults(type: StationType): InspectionData {
-  if (type === 'EC') return { baitConsumptionPct: 0, evidence: 'NONE', baitReplaced: false, stationStatus: 'GOOD', structuralBreach: false }
-  if (type === 'UV') return { catchRange: '0', lampStatus: 'OK', structuralBreach: false }
+/** Lo que dejó la última visita en una estación de cebo (GET /me/last-readings). */
+export interface LastReading { stationId: string; baitInitialG: number | null; rodenticide: string | null; rodenticideSince: string | null }
+
+/** Valores iniciales válidos: el técnico solo cambia lo que encontró. En cebo se precarga la lectura anterior. */
+export function inspectionDefaults(type: StationType, last?: LastReading): InspectionData {
+  if (type === 'EC') {
+    const initial = last?.baitInitialG ?? 0
+    return { baitInitialG: initial, baitFinalG: initial, evidence: 'NONE', baitReplaced: false, rodenticide: last?.rodenticide ?? '',
+      rodenticideSince: last?.rodenticideSince ?? '', stationStatus: 'GOOD', structuralBreach: false }
+  }
   // RN-OPS-08: brecha estructural (todas las estaciones)
-  return { ...Object.fromEntries(Object.keys(COUNTERS.TP).map((k) => [k, 0])), structuralBreach: false }
+  const counters = Object.fromEntries(Object.keys(COUNTERS[type]).map((k) => [k, 0]))
+  return type === 'UV' ? { ...counters, unitCleaned: false, lampStatus: 'OK', structuralBreach: false } : { ...counters, structuralBreach: false }
+}
+
+/** % de cebo consumido (igual que el servidor): si pesa más, p. ej. por humedad, cuenta 0. */
+export function consumedPct(initial: number, final: number): number {
+  return initial > 0 ? Math.max(0, Math.min(100, Math.round(((initial - final) / initial) * 100))) : 0
+}
+
+/** Rango de capturas de una lámpara (el servidor lo guarda para la gráfica). */
+export function rangeOf(total: number): string {
+  return total <= 0 ? '0' : total <= 25 ? '1-25' : total <= 50 ? '26-50' : total <= 75 ? '51-75' : total <= 100 ? '76-100' : '100+'
 }
 
 export function totalCaptures(type: StationType, data: InspectionData): number {
   if (type === 'EC') return data.evidence === 'ALIVE' || data.evidence === 'DEAD' || data.rodentCaptured === true ? 1 : 0
-  if (type === 'UV') return data.catchRange === undefined ? Object.keys(COUNTERS.UV).reduce((sum, k) => sum + Number(data[k] ?? 0), 0)
-    : data.catchRange === '0' ? 0 : 1
-  return Object.keys(COUNTERS.TP).reduce((sum, k) => sum + Number(data[k] ?? 0), 0)
+  return Object.keys(COUNTERS[type]).reduce((sum, k) => sum + Number(data[k] ?? 0), 0)
 }
 
 export const SYNC_LABEL: Record<SyncType, string> = {
