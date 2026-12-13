@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Text } from 'react-native'
 import type { FieldState, FieldWork } from '../../application/fieldWork'
-import { workOf, type FieldOrder } from '../../domain/field'
+import { CONTROL_TYPE, workOf, type FieldOrder } from '../../domain/field'
 import { Badge, Button, Card, Choice, Input, Label, Muted, Screen, s } from '../../../shared/ui'
 import { colors } from '../../../theme'
 import type { Nav } from './TechnicianApp'
@@ -13,6 +13,10 @@ export function ProductsScreen({ work, state, nav, order }: { work: FieldWork; s
   const [lotId, setLotId] = useState(lots[0]?.lotId ?? '')
   const [quantity, setQuantity] = useState('')
   const [area, setArea] = useState('')
+  // FMP-SST-F-037: organismo objetivo, método y tipo de control (el método y el tipo se conservan para la siguiente)
+  const [targetPest, setTargetPest] = useState('')
+  const [method, setMethod] = useState('Aspersión')
+  const [controlType, setControlType] = useState<keyof typeof CONTROL_TYPE>('CHEMICAL')
   const lot = lots.find((l) => l.lotId === lotId)
   const qty = Number(quantity.replace(',', '.'))
   const error = !quantity ? null
@@ -21,9 +25,11 @@ export function ProductsScreen({ work, state, nav, order }: { work: FieldWork; s
     : null
 
   async function add() {
-    await work.record('APPLICATION', order.id, { lotId, quantity: qty, area: area.trim() || null })
+    await work.record('APPLICATION', order.id, { lotId, quantity: qty, area: area.trim() || null, targetPest: targetPest.trim() || null,
+      method: method.trim() || null, controlType })
     setQuantity('')
     setArea('')
+    setTargetPest('')
   }
 
   const lotName = (id: string) => {
@@ -59,7 +65,11 @@ export function ProductsScreen({ work, state, nav, order }: { work: FieldWork; s
             options={lots.map((l) => ({ value: l.lotId, label: `${l.productName} · ${l.lotNumber} (${l.stock} ${l.unit})` }))} />
           {lot && <Muted>{lot.registryNumber} · vence {lot.expiresOn}</Muted>}
           <Input label={`Cantidad${lot ? ` (${lot.unit})` : ''}`} value={quantity} onChangeText={setQuantity} keyboardType="decimal-pad" />
-          <Input label="Área aplicada (opcional)" value={area} onChangeText={setArea} placeholder="Ej.: perímetro y muelles" />
+          <Input label="Sitio de aplicación (opcional)" value={area} onChangeText={setArea} placeholder="Ej.: áreas totales, perímetro" />
+          <Input label="Organismo objetivo" value={targetPest} onChangeText={setTargetPest} placeholder="Ej.: roedores, moscas" />
+          <Input label="Método de aplicación" value={method} onChangeText={setMethod} placeholder="Ej.: aspersión, cebo" />
+          <Choice label="Tipo de control" value={controlType} onChange={setControlType}
+            options={Object.entries(CONTROL_TYPE).map(([value, label]) => ({ value: value as keyof typeof CONTROL_TYPE, label }))} />
           {error && <Text style={{ color: colors.error }}>{error}</Text>}
           <Button label="Agregar" disabled={!lotId || !quantity || !!error} onPress={() => void add()} />
         </>}

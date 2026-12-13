@@ -129,9 +129,9 @@ describe('progreso de la orden (RN-OPS-06)', () => {
       ({ clientId: type + JSON.stringify(payload), type, orderId: 'o1', payload, deviceTime: '' })
     const journal = [item('START'), item('INSPECTION', { stationId: 's1' })]
     expect(missingToFinalize(order, workOf('o1', journal))).toEqual([
-      '1 estación(es) sin inspeccionar', "Registrar productos aplicados o marcar 'sin aplicación'", 'Firma del técnico', 'Firma del cliente',
+      '1 estación(es) sin inspeccionar', "Registrar productos aplicados o marcar 'sin aplicación'", 'Percepción de infestación', 'Firma del técnico', 'Firma del cliente',
     ])
-    journal.push(item('SKIP_STATION', { stationId: 's2', reason: 'Bloqueada' }), item('NO_APPLICATION'),
+    journal.push(item('SKIP_STATION', { stationId: 's2', reason: 'Bloqueada' }), item('NO_APPLICATION'), item('FINDINGS', { infestationLevel: 'NONE' }),
       item('SIGNATURE', { signer: 'TECHNICIAN', signerName: 'Roberto' }), item('SIGNATURE', { signer: 'CUSTOMER', signerName: 'Carlos' }))
     expect(missingToFinalize(order, workOf('o1', journal))).toEqual([])
   })

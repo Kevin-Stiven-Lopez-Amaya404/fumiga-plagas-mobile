@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { Text, View } from 'react-native'
 import type { Session } from '../../../iam/domain/session'
 import type { FieldState, FieldWork } from '../../application/fieldWork'
-import { missingToFinalize, workOf, type FieldOrder, type Signer } from '../../domain/field'
-import { Badge, Button, Card, CardTitle, Info, Input, Label, Muted, Progress, Screen, Stat, s } from '../../../shared/ui'
+import { INFESTATION, missingToFinalize, workOf, type FieldOrder, type Signer } from '../../domain/field'
+import { Badge, Button, Card, CardTitle, Choice, Info, Input, Label, Muted, Progress, Screen, Stat, s } from '../../../shared/ui'
 import { colors } from '../../../theme'
 import { SignaturePad } from './SignaturePad'
 import type { Nav } from './TechnicianApp'
@@ -19,10 +19,16 @@ export function ClosingScreen({ work, state, nav, order, session }: {
     TECHNICIAN: session.fullName, CUSTOMER: order.site.contactName ?? '',
   })
   const [customerRole, setCustomerRole] = useState('')
+  // FMP-SST-F-037: cédula de quien firma (FIRMA / CC)
+  const [documents, setDocuments] = useState<Record<Signer, string>>({ TECHNICIAN: '', CUSTOMER: '' })
+  // al volver a la pantalla se recupera lo último escrito (si no, al salir del campo se borraría en el servidor)
+  const [findings, setFindings] = useState(() => String(state.journal.findLast((i) => i.orderId === order.id && i.type === 'FINDINGS')?.payload.findings ?? ''))
   const [editing, setEditing] = useState<Signer | null>(null)
 
   async function sign(signer: Signer, svgPath: string) {
-    await work.record('SIGNATURE', order.id, { signer, signerName: names[signer].trim(), svgPath, ...(signer === 'CUSTOMER' && customerRole.trim() ? { signerRole: customerRole.trim() } : {}) })
+    await work.record('SIGNATURE', order.id, { signer, signerName: names[signer].trim(), svgPath,
+      ...(documents[signer].trim() ? { signerDocument: documents[signer].trim() } : {}),
+      ...(signer === 'CUSTOMER' && customerRole.trim() ? { signerRole: customerRole.trim() } : {}) })
     setEditing(null)
   }
 
@@ -41,6 +47,8 @@ export function ClosingScreen({ work, state, nav, order, session }: {
           <Button label="Volver a firmar" variant="secondary" onPress={() => setEditing(signer)} />
         </> : <>
           <Input label="Nombre de quien firma" value={names[signer]} onChangeText={(v) => setNames((n) => ({ ...n, [signer]: v }))} />
+          <Input label="Cédula" keyboardType="number-pad" maxLength={20} value={documents[signer]}
+            onChangeText={(v) => setDocuments((d) => ({ ...d, [signer]: v.replace(/[^0-9A-Za-z.\- ]/g, '') }))} />
           {signer === 'CUSTOMER' && <Input label="Cargo (opcional)" placeholder="Ej.: Jefe de bodega" value={customerRole} onChangeText={setCustomerRole} />}
           {names[signer].trim()
             ? <SignaturePad label={`Firma: ${title}`} onSave={(svg) => void sign(signer, svg)} />
@@ -73,6 +81,15 @@ export function ClosingScreen({ work, state, nav, order, session }: {
       </View>
       <Button label="Fotos generales del servicio" variant="soft" icon="camera-outline"
         onPress={() => nav.go({ name: 'photos', orderId: order.id, stationId: null })} />
+
+      <Card>
+        <CardTitle icon="bug-check-outline">Percepción de infestación</CardTitle>
+        <Choice label="Nivel" columns={2} value={progress.infestation ?? ''}
+          onChange={(v) => void work.record('FINDINGS', order.id, { infestationLevel: v, findings: findings.trim() || null })}
+          options={Object.entries(INFESTATION).map(([value, label]) => ({ value, label }))} />
+        <Input label="Hallazgos / observaciones generales" multiline value={findings} onChangeText={setFindings}
+          onBlur={() => progress.infestation && void work.record('FINDINGS', order.id, { infestationLevel: progress.infestation, findings: findings.trim() || null })} />
+      </Card>
 
       <Card tone={missing.length ? 'soft' : undefined}>
         <Label>Validación final</Label>
