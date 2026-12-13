@@ -1,5 +1,6 @@
 import { StatusBar } from 'expo-status-bar'
 import { useEffect, useState } from 'react'
+import { KeyboardProvider } from 'react-native-keyboard-controller'
 import { CustomerApp } from './src/customer/adapter/in/CustomerApp'
 import { ChangePasswordScreen } from './src/iam/adapter/in/ChangePasswordScreen'
 import { LoginScreen } from './src/iam/adapter/in/LoginScreen'
@@ -41,5 +42,6 @@ export default function App() {
   } else {
     screen = <CustomerApp session={session} onLogout={() => void logout()} />
   }
-  return <>{screen}<StatusBar style="dark" /></>
+  // El teclado nunca tapa lo que se escribe (Android edge-to-edge, guía "Keyboard handling" de Expo)
+  return <KeyboardProvider>{screen}<StatusBar style="dark" /></KeyboardProvider>
 }
