@@ -165,3 +165,19 @@ describe('trackedOrder', () => {
     expect(trackedOrder([{ ...order, status: 'FINALIZED' }], [item('START', 'o1')])).toBeNull()
   })
 })
+
+describe('foto de evidencia (cliente 2026-12-13: roedor muerto exige foto)', () => {
+  it('cuenta la foto que espera envío y la que ya se subió', async () => {
+    let online = false
+    const { work } = setup({ uploadPhoto: async () => { if (!online) throw new OfflineError() } })
+    expect(work.hasPhoto('o1', 's1')).toBe(false)
+    await work.addPhoto('o1', 's1', 'file://a.jpg', 'image/jpeg')
+    await settle()
+    expect(work.hasPhoto('o1', 's1')).toBe(true) // sin señal: espera en el teléfono
+    online = true
+    await work.syncNow()
+    expect(work.getState().photos).toHaveLength(0)
+    expect(work.hasPhoto('o1', 's1')).toBe(true) // ya subida: sigue contando
+    expect(work.hasPhoto('o1', 's2')).toBe(false)
+  })
+})

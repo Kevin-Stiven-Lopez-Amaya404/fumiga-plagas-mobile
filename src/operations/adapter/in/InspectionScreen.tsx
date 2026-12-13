@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import type { FieldState, FieldWork } from '../../application/fieldWork'
 import {
@@ -10,6 +10,11 @@ import {
 } from '../../../shared/ui'
 import { colors } from '../../../theme'
 import type { Nav } from './TechnicianApp'
+
+// Lo que el técnico lleva escrito sin guardar, por orden y estación: ir a tomar fotos cierra esta pantalla
+// y al volver no debe perderlo (roedor muerto exige foto).
+// shortcut: vive en memoria; si se cierra la app se pierde el borrador, guardarlo en el teléfono si molesta
+const drafts = new Map<string, { data: InspectionData; observation: string }>()
 
 const TYPE_ICON: Record<StationType, IconName> = { EC: 'rodent', UV: 'lightbulb-on-outline', TP: 'layers-outline' }
 const STATUS_ICON: Record<keyof typeof STATION_STATUS, IconName> = { GOOD: 'check-circle-outline', LOOSE: 'link-variant-off', DAMAGED: 'wrench-outline', MISSING: 'help-circle-outline', REPLACED: 'swap-horizontal' }
@@ -31,8 +36,11 @@ export function InspectionScreen({ work, state, nav, order, stationId }: {
   // Si ya se inspeccionó, se abre con lo registrado para corregirlo.
   const previous = [...state.journal].reverse()
     .find((i) => i.orderId === order.id && i.type === 'INSPECTION' && i.payload.stationId === stationId)?.payload
-  const [data, setData] = useState<InspectionData>((previous?.data as InspectionData) ?? inspectionDefaults(station.type, state.readings?.[stationId]))
-  const [observation, setObservation] = useState((previous?.observation as string) ?? '')
+  const draftKey = `${order.id}:${stationId}`
+  const draft = drafts.get(draftKey)
+  const [data, setData] = useState<InspectionData>(draft?.data ?? (previous?.data as InspectionData) ?? inspectionDefaults(station.type, state.readings?.[stationId]))
+  const [observation, setObservation] = useState(draft?.observation ?? (previous?.observation as string) ?? '')
+  useEffect(() => { drafts.set(draftKey, { data, observation }) }, [draftKey, data, observation])
   const [skipping, setSkipping] = useState(false)
   const [reason, setReason] = useState('')
   const photos = state.photos.filter((p) => p.orderId === order.id && p.stationId === stationId).length
@@ -42,17 +50,21 @@ export function InspectionScreen({ work, state, nav, order, stationId }: {
   const weighed = station.type === 'EC' && data.baitFinalG !== undefined
   const pct = weighed ? consumedPct(Number(data.baitInitialG), Number(data.baitFinalG)) : Number(data.baitConsumptionPct ?? 0)
   const badWeight = weighed && !(Number(data.baitInitialG) > 0)
+  // Cliente 2026-12-13: el roedor muerto es evidencia; sin foto no se guarda.
+  const needsPhoto = station.type === 'EC' && data.evidence === 'DEAD' && !work.hasPhoto(order.id, stationId)
   const addTag = (tag: string) => setObservation((o) => (o.includes(tag) ? o : o ? `${o}. ${tag}` : tag))
 
   async function save() {
     // los campos opcionales vacíos no se envían (el servidor valida la fecha si viene)
     const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== ''))
     await work.record('INSPECTION', order.id, { stationId, data: clean, observation: observation.trim() || null })
+    drafts.delete(draftKey)
     nav.back()
   }
 
   async function skip() {
     await work.record('SKIP_STATION', order.id, { stationId, reason: reason.trim() })
+    drafts.delete(draftKey)
     nav.back()
   }
 
@@ -63,7 +75,8 @@ export function InspectionScreen({ work, state, nav, order, stationId }: {
       </>
     : <>
         {badWeight && <Muted>Escribe el peso inicial del cebo para guardar.</Muted>}
-        <Button label="Guardar registro" icon="content-save-outline" disabled={badWeight} onPress={() => void save()} />
+        {needsPhoto && <Muted>Roedor muerto: toma al menos una foto de evidencia para guardar.</Muted>}
+        <Button label="Guardar registro" icon="content-save-outline" disabled={badWeight || needsPhoto} onPress={() => void save()} />
       </>
 
   const total = totalCaptures(station.type, data)

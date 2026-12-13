@@ -69,7 +69,7 @@ export const EVIDENCE_LABEL: Record<string, string> = {
   ALIVE: 'roedor capturado vivo', DEAD: 'roedor capturado muerto', TRACES: 'rastros o excremento', GNAWED: 'cebo roído',
 }
 export const SPECIES_LABEL: Record<string, string> = {
-  flies: 'Moscas', mosquitoes: 'Zancudos', moths: 'Polillas', wasps: 'Avispas', cockroaches: 'Cucarachas',
+  flies: 'Moscas', mosquitoes: 'Zancudos', midges: 'Mosquitos', moths: 'Polillas', wasps: 'Avispas', cockroaches: 'Cucarachas',
   ants: 'Hormigas', spiders: 'Arañas', others: 'Otros', rodents: 'Roedores',
 }
 

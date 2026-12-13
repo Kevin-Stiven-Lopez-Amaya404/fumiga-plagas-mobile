@@ -10,6 +10,8 @@ export interface FieldState {
   /** clientIds que el servidor aún no confirmó. */
   pending: string[]
   photos: PendingPhoto[]
+  /** "ordenId:estacionId" con al menos una foto ya subida (las subidas salen de `photos`). */
+  sentPhotos?: string[]
   /** Lo que el servidor no aceptó, con su motivo (ya no cuenta en el progreso). */
   rejected: { what: string; orderId: string; reason: string }[]
   lastSyncAt: string | null
@@ -89,6 +91,12 @@ export class FieldWork {
     this.deps.discardFile?.(photo.uri)
   }
 
+  /** Cliente 2026-12-13: roedor muerto exige foto; cuenta la que espera envío y la ya subida. */
+  hasPhoto(orderId: string, stationId: string): boolean {
+    return this.state.photos.some((p) => p.orderId === orderId && p.stationId === stationId)
+      || (this.state.sentPhotos ?? []).includes(`${orderId}:${stationId}`)
+  }
+
   async dismissRejected(): Promise<void> {
     await this.set({ rejected: [] })
   }
@@ -123,6 +131,8 @@ export class FieldWork {
         }
         await this.set({
           photos: this.state.photos.filter((p) => p.photoId !== photo.photoId),
+          // shortcut: la lista crece con cada estación fotografiada; podarla al cambiar de día si pesa
+          sentPhotos: reason || !photo.stationId ? this.state.sentPhotos : [...(this.state.sentPhotos ?? []), `${photo.orderId}:${photo.stationId}`],
           rejected: reason ? [...this.state.rejected, { what: 'Foto', orderId: photo.orderId, reason }] : this.state.rejected,
         })
         this.deps.discardFile?.(photo.uri)
