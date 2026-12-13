@@ -334,10 +334,10 @@ export function CertificatesScreen({ api, nav, session }: { api: PortalApi; nav:
   const sites = [...new Set((data ?? []).map((c) => c.siteName))]
   const shown = (data ?? []).filter((c) => site === 'ALL' || c.siteName === site)
   const valid = (data ?? []).filter((c) => c.validity === 'VALID').length
-  async function open(c: Certificate) {
+  async function open(c: Certificate, kind: 'certificate' | 'forms' = 'certificate') {
     setBusy(c.id)
     setProblem(null)
-    try { await api.openCertificate(c) } catch (e) { setProblem(e instanceof Error ? e.message : 'No se pudo abrir') } finally { setBusy(null) }
+    try { await api.openCertificate(c, kind) } catch (e) { setProblem(e instanceof Error ? e.message : 'No se pudo abrir') } finally { setBusy(null) }
   }
   return (
     <Screen title="Reportes y certificados" brand={brand(session, nav)} onRefresh={reload}>
@@ -375,6 +375,8 @@ export function CertificatesScreen({ api, nav, session }: { api: PortalApi; nav:
             <View style={{ flex: 1 }}><Button label={busy === c.id ? 'Abriendo…' : 'Descargar PDF'} icon="download" disabled={busy === c.id} onPress={() => void open(c)} /></View>
             <View style={{ width: 120 }}><Button label="Verificar" variant="soft" icon="qrcode" onPress={() => void Linking.openURL(c.verificationUrl)} /></View>
           </View>
+          <Button label="Formatos del servicio (PDF)" variant="secondary" icon="file-document-multiple-outline" disabled={busy === c.id}
+            onPress={() => void open(c, 'forms')} />
         </Card>
       ))}
       <Card tone="soft">

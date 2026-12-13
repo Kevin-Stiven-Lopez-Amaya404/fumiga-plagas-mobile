@@ -46,17 +46,19 @@ export function httpPortalApi(token: string): PortalApi {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ stars, comment }),
     }),
     certificates: () => call('/certificates'),
-    async openCertificate(c) {
-      const url = `${API_URL}/api/v1/certificates/${c.id}/pdf`
+    async openCertificate(c, kind = 'certificate') {
+      const forms = kind === 'forms'
+      const url = `${API_URL}/api/v1/certificates/${c.id}/${forms ? 'forms' : 'pdf'}`
       if (Platform.OS === 'web') {
         const res = await fetch(url, { headers: auth })
-        if (!res.ok) throw new Error('No se pudo descargar el certificado')
+        if (!res.ok) throw new Error(forms ? 'No se pudieron descargar los formatos' : 'No se pudo descargar el certificado')
         window.open(URL.createObjectURL(await res.blob()), '_blank')
         return
       }
       // En el telefono: se descarga y se abre el menu de compartir (WhatsApp, correo, Archivos…)
-      const file = await File.downloadFileAsync(url, new File(Paths.cache, `certificado-${c.number}.pdf`), { headers: auth, idempotent: true })
-      await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', dialogTitle: `Certificado ${c.number}` })
+      const name = forms ? `formatos-${c.orderCode}.pdf` : `certificado-${c.number}.pdf`
+      const file = await File.downloadFileAsync(url, new File(Paths.cache, name), { headers: auth, idempotent: true })
+      await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', dialogTitle: forms ? `Formatos ${c.orderCode}` : `Certificado ${c.number}` })
     },
     alerts: async () => (await call<{ alert: Alert }[]>('/alerts')).map((v) => v.alert),
     requestReview: (input) => call('/me/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) }),
