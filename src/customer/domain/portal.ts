@@ -17,7 +17,15 @@ export interface ServiceDetail {
 export interface NotificationPrefs { enRouteEmail: boolean; certificateExpiringEmail: boolean; monthlySummaryEmail: boolean }
 
 /** Calificación que el cliente da a un servicio finalizado (operations /me/services/{id}/rating). */
-export interface Rating { stars: number; comment: string | null; ratedAt: string }
+export interface Rating { stars: number; comment: string | null; liked?: Aspect[]; improve?: Aspect[]; ratedAt: string }
+
+/** Encuesta de satisfacción (dueño, 2026-12-13): mismos aspectos que cuenta operations-service. */
+export const ASPECTS = {
+  PUNCTUALITY: 'Puntualidad', TECHNICIAN: 'Atención del técnico', EXPLANATION: 'Explicación y recomendaciones',
+  CLEANLINESS: 'Orden y limpieza', RESULT: 'Resultado contra las plagas',
+} as const
+export type Aspect = keyof typeof ASPECTS
+export interface RatingInput { stars: number; comment: string; liked: Aspect[]; improve: Aspect[] }
 
 export type Validity = 'VALID' | 'EXPIRED' | 'REVOKED'
 export interface Certificate {

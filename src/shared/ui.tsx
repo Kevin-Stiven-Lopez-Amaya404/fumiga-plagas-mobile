@@ -135,6 +135,28 @@ export function Chips<T extends string>({ options, value, onChange, label }: {
   )
 }
 
+/** Varias opciones a la vez (p. ej. "¿Qué podemos mejorar?"), en filas que bajan si no caben. */
+export function MultiChips<T extends string>({ options, value, onChange, label }: {
+  options: { value: T; label: string }[]; value: T[]; onChange: (v: T[]) => void; label: string
+}) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Label>{label}</Label>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {options.map((o) => {
+          const on = value.includes(o.value)
+          return (
+            <Pressable key={o.value} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={o.label}
+              onPress={() => onChange(on ? value.filter((x) => x !== o.value) : [...value, o.value])} style={[s.chip, on && s.chipOn]}>
+              <Text style={[s.chipText, on && { color: '#fff' }]}>{o.label}</Text>
+            </Pressable>
+          )
+        })}
+      </View>
+    </View>
+  )
+}
+
 /** Indicador grande ("12 Producción", "28/28 estaciones"). */
 export function Stat({ value, label, tone }: { value: string | number; label: string; tone?: 'error' | 'ok' }) {
   return (

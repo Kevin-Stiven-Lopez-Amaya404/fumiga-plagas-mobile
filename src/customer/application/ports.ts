@@ -1,4 +1,4 @@
-import type { NotificationPrefs, Rating, Alert, Certificate, Company, FumiplagasContact, Indicators, Tracking, Invoice, ServiceDetail, ServiceOrder } from '../domain/portal'
+import type { NotificationPrefs, Rating, RatingInput, Alert, Certificate, Company, FumiplagasContact, Indicators, Tracking, Invoice, ServiceDetail, ServiceOrder } from '../domain/portal'
 
 /** Lo que el portal del cliente lee de operations, documents y billing (por el gateway, siempre limitado a su empresa). */
 export interface PortalApi {
@@ -15,7 +15,7 @@ export interface PortalApi {
   /** null si aún no lo califica. */
   rating(orderId: string): Promise<Rating | null>
   /** Una sola vez por servicio finalizado (1 a 5). */
-  rate(orderId: string, stars: number, comment: string): Promise<Rating>
+  rate(orderId: string, input: RatingInput): Promise<Rating>
   certificates(): Promise<Certificate[]>
   /** Abre o comparte el PDF del certificado. */
   /** forms: los formatos FMP-SST-F-037, 036 y 034 del servicio en lugar del certificado. */

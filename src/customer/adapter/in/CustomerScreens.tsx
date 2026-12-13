@@ -4,14 +4,14 @@ import { firstName, type Session } from '../../../iam/domain/session'
 import { dayLabel, hhmm, todayIso } from '../../../operations/adapter/in/format'
 import { STATION_LABEL } from '../../../operations/domain/field'
 import {
-  Badge, Button, Card, CardTitle, Chips, Choice, Icon, Info, Input, Label, Muted, Progress, Screen, Stat, Toggle, initials, s,
+  Badge, Button, Card, CardTitle, Chips, Choice, Icon, Info, Input, Label, MultiChips, Muted, Progress, Screen, Stat, Toggle, initials, s,
 } from '../../../shared/ui'
 import { OsmMap } from '../../../shared/OsmMap'
 import { useLoad } from '../../../shared/useLoad'
 import { colors } from '../../../theme'
 import type { PortalApi } from '../../application/ports'
 import {
-  ago, ALERT_STATUS_LABEL, cop, daysToExpire, FREQUENCY_LABEL, INVOICE_LABEL, nextVisit, rescheduleRequest, SEVERITY_LABEL, sitesOf, SPECIES_LABEL, EVIDENCE_LABEL,
+  ago, ASPECTS, type Aspect, ALERT_STATUS_LABEL, cop, daysToExpire, FREQUENCY_LABEL, INVOICE_LABEL, nextVisit, rescheduleRequest, SEVERITY_LABEL, sitesOf, SPECIES_LABEL, EVIDENCE_LABEL,
   STATUS_LABEL, VALIDITY_LABEL, whatsappNumber, type Alert, type Certificate, type Company, type ServiceOrder, type NotificationPrefs,
 } from '../../domain/portal'
 import type { CustomerNav } from './CustomerApp'
@@ -241,12 +241,14 @@ function RatingCard({ api, orderId }: { api: PortalApi; orderId: string }) {
   const { data, error, loading, reload } = useLoad(() => api.rating(orderId), [api, orderId])
   const [stars, setStars] = useState(0)
   const [comment, setComment] = useState('')
+  const [liked, setLiked] = useState<Aspect[]>([])
+  const [improve, setImprove] = useState<Aspect[]>([])
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   async function send() {
     setBusy(true)
     setProblem(null)
-    try { await api.rate(orderId, stars, comment.trim()); await reload() }
+    try { await api.rate(orderId, { stars, comment: comment.trim(), liked, improve }); await reload() }
     catch (e) { setProblem(e instanceof Error ? e.message : 'No se pudo enviar') }
     finally { setBusy(false) }
   }
@@ -256,11 +258,17 @@ function RatingCard({ api, orderId }: { api: PortalApi; orderId: string }) {
       <CardTitle icon="star-outline">Califica el servicio</CardTitle>
       {data ? <>
         <Text style={{ fontSize: 22, color: colors.accent }} accessibilityLabel={`${data.stars} de 5 estrellas`}>{'★'.repeat(data.stars)}{'☆'.repeat(5 - data.stars)}</Text>
+        {!!data.liked?.length && <Muted>Te gustó: {data.liked.map((a) => ASPECTS[a]).join(', ')}</Muted>}
+        {!!data.improve?.length && <Muted>Por mejorar: {data.improve.map((a) => ASPECTS[a]).join(', ')}</Muted>}
         {data.comment && <Muted>{data.comment}</Muted>}
-        <Muted>¡Gracias por tu calificación!</Muted>
+        <Muted>¡Gracias por tu opinión!</Muted>
       </> : <>
         <Choice label="¿Cómo fue el servicio?" options={STARS} value={stars} onChange={setStars} />
-        <Input label="Comentario (opcional)" value={comment} onChangeText={setComment} maxLength={500} multiline />
+        <MultiChips label="¿Qué te gustó?" value={liked} onChange={setLiked}
+          options={(Object.keys(ASPECTS) as Aspect[]).map((a) => ({ value: a, label: ASPECTS[a] }))} />
+        <MultiChips label="¿Qué podemos mejorar?" value={improve} onChange={setImprove}
+          options={(Object.keys(ASPECTS) as Aspect[]).map((a) => ({ value: a, label: ASPECTS[a] }))} />
+        <Input label="¿Algo más que quieras contarnos? (opcional)" value={comment} onChangeText={setComment} maxLength={500} multiline />
         <Problem error={error ?? problem} onRetry={() => void reload()} />
         <Button label={busy ? 'Enviando…' : 'Enviar calificación'} disabled={stars === 0 || busy} onPress={() => void send()} />
       </>}

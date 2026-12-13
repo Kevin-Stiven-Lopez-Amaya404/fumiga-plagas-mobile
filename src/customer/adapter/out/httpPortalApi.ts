@@ -42,8 +42,8 @@ export function httpPortalApi(token: string): PortalApi {
       if (!res.ok) throw new Error(`Error ${res.status}`)
       return res.json()
     },
-    rate: (orderId, stars, comment) => call(`/me/services/${orderId}/rating`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ stars, comment }),
+    rate: (orderId, input) => call(`/me/services/${orderId}/rating`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
     }),
     certificates: () => call('/certificates'),
     async openCertificate(c, kind = 'certificate') {
