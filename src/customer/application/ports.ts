@@ -18,7 +18,8 @@ export interface PortalApi {
   rate(orderId: string, stars: number, comment: string): Promise<Rating>
   certificates(): Promise<Certificate[]>
   /** Abre o comparte el PDF del certificado. */
-  openCertificate(c: Certificate): Promise<void>
+  /** forms: los formatos FMP-SST-F-037, 036 y 034 del servicio en lugar del certificado. */
+  openCertificate(c: Certificate, kind?: 'certificate' | 'forms'): Promise<void>
   alerts(): Promise<Alert[]>
   requestReview(input: { siteId: string; title: string; description: string; urgent: boolean }): Promise<Alert>
   invoices(): Promise<Invoice[]>
