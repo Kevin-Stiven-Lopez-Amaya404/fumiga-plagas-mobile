@@ -27,6 +27,7 @@ function setup(api: Partial<FieldApi> = {}) {
     myOrders: async () => day,
     sync: async (items) => { sent.push(items); return items.map((i) => ({ clientId: i.clientId, result: 'ACCEPTED', reason: null })) },
     uploadPhoto: async () => {},
+    surveyLink: async () => ({ url: 'u', contactName: null, contactPhone: null, customerName: 'c' }),
     ...api,
   }
   const store = memoryStore()
@@ -64,7 +65,7 @@ describe('FieldWork (ADR-003, cola sin conexión)', () => {
 
     // la app se cierra y se vuelve a abrir: la cola sigue ahí
     const reopened = new FieldWork({
-      api: { myOrders: async () => day, uploadPhoto: async () => {},
+      api: { myOrders: async () => day, uploadPhoto: async () => {}, surveyLink: async () => ({ url: 'u', contactName: null, contactPhone: null, customerName: 'c' }),
         sync: async (items) => { sent.push(...items.map((i) => i.type)); return items.map((i) => ({ clientId: i.clientId, result: 'ACCEPTED', reason: null })) } },
       store, storageKey: 'k', newId: () => 'x', now: () => 'now',
     })
@@ -105,7 +106,8 @@ describe('FieldWork (ADR-003, cola sin conexión)', () => {
     let online = false
     const work = new FieldWork({
       api: { myOrders: async () => day, sync: async () => [],
-        uploadPhoto: async (p) => { if (!online) throw new OfflineError(); uploaded.push(p.uri) } },
+        uploadPhoto: async (p) => { if (!online) throw new OfflineError(); uploaded.push(p.uri) },
+        surveyLink: async () => ({ url: 'u', contactName: null, contactPhone: null, customerName: 'c' }) },
       store: memoryStore(), storageKey: 'k', newId: (() => { let n = 0; return () => `p${++n}` })(), now: () => 'now',
       discardFile: (uri) => discarded.push(uri),
     })

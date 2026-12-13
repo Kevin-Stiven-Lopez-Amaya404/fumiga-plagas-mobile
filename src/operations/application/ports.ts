@@ -5,7 +5,11 @@ export interface FieldApi {
   myOrders(): Promise<FieldDay>
   sync(items: SyncItem[]): Promise<SyncResult[]>
   uploadPhoto(photo: PendingPhoto): Promise<void>
+  /** Cliente 2026-12-12: enlace firmado de la encuesta para mandarlo por WhatsApp (necesita señal). */
+  surveyLink(orderId: string): Promise<SurveyLink>
 }
+
+export interface SurveyLink { url: string; contactName: string | null; contactPhone: string | null; customerName: string }
 
 /** Seguimiento en vivo: no pasa por la cola sin conexión (una posición vieja no sirve). */
 export interface LocationApi {
