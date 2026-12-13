@@ -42,6 +42,8 @@ export function InspectionScreen({ work, state, nav, order, stationId }: {
   const weighed = station.type === 'EC' && data.baitFinalG !== undefined
   const pct = weighed ? consumedPct(Number(data.baitInitialG), Number(data.baitFinalG)) : Number(data.baitConsumptionPct ?? 0)
   const badWeight = weighed && !(Number(data.baitInitialG) > 0)
+  // Cliente 2026-12-13: el roedor muerto es evidencia; sin foto no se guarda.
+  const needsPhoto = station.type === 'EC' && data.evidence === 'DEAD' && !work.hasPhoto(order.id, stationId)
   const addTag = (tag: string) => setObservation((o) => (o.includes(tag) ? o : o ? `${o}. ${tag}` : tag))
 
   async function save() {
@@ -63,7 +65,8 @@ export function InspectionScreen({ work, state, nav, order, stationId }: {
       </>
     : <>
         {badWeight && <Muted>Escribe el peso inicial del cebo para guardar.</Muted>}
-        <Button label="Guardar registro" icon="content-save-outline" disabled={badWeight} onPress={() => void save()} />
+        {needsPhoto && <Muted>Roedor muerto: toma al menos una foto de evidencia para guardar.</Muted>}
+        <Button label="Guardar registro" icon="content-save-outline" disabled={badWeight || needsPhoto} onPress={() => void save()} />
       </>
 
   const total = totalCaptures(station.type, data)
