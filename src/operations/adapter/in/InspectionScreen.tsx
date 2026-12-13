@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import type { FieldState, FieldWork } from '../../application/fieldWork'
 import {
-  consumedPct, COUNTERS, EVIDENCE, inspectionDefaults, rangeOf, LAMP_STATUS, STATION_LABEL, STATION_STATUS, totalCaptures,
+  consumedPct, COUNTERS, EVIDENCE, evidenceRequired, inspectionDefaults, rangeOf, LAMP_STATUS, STATION_LABEL, STATION_STATUS, totalCaptures,
   type FieldOrder, type InspectionData, type StationType,
 } from '../../domain/field'
 import {
@@ -10,6 +10,7 @@ import {
 } from '../../../shared/ui'
 import { colors } from '../../../theme'
 import type { Nav } from './TechnicianApp'
+import { takePhoto } from './takePhoto'
 
 // Lo que el técnico lleva escrito sin guardar, por orden y estación: ir a tomar fotos cierra esta pantalla
 // y al volver no debe perderlo (roedor muerto exige foto).
@@ -50,8 +51,11 @@ export function InspectionScreen({ work, state, nav, order, stationId }: {
   const weighed = station.type === 'EC' && data.baitFinalG !== undefined
   const pct = weighed ? consumedPct(Number(data.baitInitialG), Number(data.baitFinalG)) : Number(data.baitConsumptionPct ?? 0)
   const badWeight = weighed && !(Number(data.baitInitialG) > 0)
-  // Cliente 2026-12-13: el roedor muerto es evidencia; sin foto no se guarda.
-  const needsPhoto = station.type === 'EC' && data.evidence === 'DEAD' && !work.hasPhoto(order.id, stationId)
+  // Cliente 2026-12-13: sin la foto de la estación el técnico no sigue (hallazgo o estación no inspeccionada).
+  const hasPhoto = work.hasPhoto(order.id, stationId)
+  const evidence = evidenceRequired(station.type, data, observation)
+  const needsPhoto = evidence !== null && !hasPhoto
+  const photoButton = <Button label="Tomar foto de evidencia" icon="camera" variant="soft" onPress={() => void takePhoto(work, order.id, stationId)} />
   const addTag = (tag: string) => setObservation((o) => (o.includes(tag) ? o : o ? `${o}. ${tag}` : tag))
 
   async function save() {
@@ -70,12 +74,13 @@ export function InspectionScreen({ work, state, nav, order, stationId }: {
 
   const footer = skipping
     ? <>
-        <Button label="Confirmar: no se pudo inspeccionar" variant="danger" disabled={!reason.trim()} onPress={() => void skip()} />
+        {!hasPhoto && <><Muted>Toma una foto que muestre por qué no se pudo inspeccionar.</Muted>{photoButton}</>}
+        <Button label="Confirmar: no se pudo inspeccionar" variant="danger" disabled={!reason.trim() || !hasPhoto} onPress={() => void skip()} />
         <Button label="Cancelar" variant="secondary" onPress={() => setSkipping(false)} />
       </>
     : <>
         {badWeight && <Muted>Escribe el peso inicial del cebo para guardar.</Muted>}
-        {needsPhoto && <Muted>Roedor muerto: toma al menos una foto de evidencia para guardar.</Muted>}
+        {needsPhoto && <><Muted>{evidence}: toma al menos una foto de evidencia para guardar.</Muted>{photoButton}</>}
         <Button label="Guardar registro" icon="content-save-outline" disabled={badWeight || needsPhoto} onPress={() => void save()} />
       </>
 

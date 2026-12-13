@@ -126,6 +126,17 @@ export const COUNTERS: Record<'UV' | 'TP', Record<string, string>> = {
 }
 // Cliente 2026-12-12: qué evidencia de roedor encontró (FMP-SST-F-036: "presencia de heces o individuo").
 export const EVIDENCE = { NONE: 'Ninguna', ALIVE: 'Roedor vivo', DEAD: 'Roedor muerto', TRACES: 'Rastros o excremento', GNAWED: 'Cebo roído' } as const
+
+/** Cliente 2026-12-13: estos hallazgos no se guardan sin foto de la estación. Devuelve el motivo, o null si no hace falta. */
+export function evidenceRequired(type: StationType, data: InspectionData, observation = ''): string | null {
+  if (type === 'EC' && data.evidence === 'DEAD') return 'Roedor muerto'
+  const status = String(data.stationStatus ?? '')
+  if (status === 'LOOSE' || status === 'DAMAGED' || status === 'MISSING') return `Estación ${STATION_STATUS[status].toLowerCase()}`
+  if (type === 'UV' && (data.lampStatus === 'TUBE_BROKEN' || data.lampStatus === 'BALLAST_FAILING')) return 'Lámpara dañada'
+  if (data.structuralBreach) return 'Brecha estructural'
+  if (/obstruid/i.test(observation)) return 'Estación obstruida'
+  return null
+}
 /** wa.me del contacto (celular colombiano de 10 dígitos → +57); sin número, WhatsApp deja elegir el chat. */
 export function whatsappUrl(phone: string | null, text: string): string {
   let digits = (phone ?? '').replace(/\D/g, '')

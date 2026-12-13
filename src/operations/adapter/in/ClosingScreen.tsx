@@ -14,7 +14,8 @@ export function ClosingScreen({ work, state, nav, order, session }: {
   work: FieldWork; state: FieldState; nav: Nav; order: FieldOrder; session: Session
 }) {
   const progress = workOf(order.id, state.journal, state.photos)
-  const missing = missingToFinalize(order, progress)
+  // Cliente 2026-12-13: sin foto general del servicio no se cierra.
+  const missing = [...missingToFinalize(order, progress), ...(work.hasPhoto(order.id, null) ? [] : ['Foto general del servicio'])]
   const [names, setNames] = useState<Record<Signer, string>>({
     TECHNICIAN: session.fullName, CUSTOMER: order.site.contactName ?? '',
   })

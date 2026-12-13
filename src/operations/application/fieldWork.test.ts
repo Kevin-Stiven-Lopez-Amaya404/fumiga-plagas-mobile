@@ -179,5 +179,8 @@ describe('foto de evidencia (cliente 2026-12-13: roedor muerto exige foto)', () 
     expect(work.getState().photos).toHaveLength(0)
     expect(work.hasPhoto('o1', 's1')).toBe(true) // ya subida: sigue contando
     expect(work.hasPhoto('o1', 's2')).toBe(false)
+    await work.addPhoto('o1', null, 'file://g.jpg', 'image/jpeg')
+    await work.syncNow()
+    expect(work.hasPhoto('o1', null)).toBe(true) // la foto general subida también cuenta para cerrar
   })
 })

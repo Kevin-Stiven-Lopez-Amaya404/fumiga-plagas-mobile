@@ -92,9 +92,10 @@ export class FieldWork {
   }
 
   /** Cliente 2026-12-13: roedor muerto exige foto; cuenta la que espera envío y la ya subida. */
-  hasPhoto(orderId: string, stationId: string): boolean {
+  /** stationId null = foto general del servicio. Cuenta las que esperan en el teléfono y las ya subidas. */
+  hasPhoto(orderId: string, stationId: string | null): boolean {
     return this.state.photos.some((p) => p.orderId === orderId && p.stationId === stationId)
-      || (this.state.sentPhotos ?? []).includes(`${orderId}:${stationId}`)
+      || (this.state.sentPhotos ?? []).includes(`${orderId}:${stationId ?? 'general'}`)
   }
 
   async dismissRejected(): Promise<void> {
@@ -132,7 +133,7 @@ export class FieldWork {
         await this.set({
           photos: this.state.photos.filter((p) => p.photoId !== photo.photoId),
           // shortcut: la lista crece con cada estación fotografiada; podarla al cambiar de día si pesa
-          sentPhotos: reason || !photo.stationId ? this.state.sentPhotos : [...(this.state.sentPhotos ?? []), `${photo.orderId}:${photo.stationId}`],
+          sentPhotos: reason ? this.state.sentPhotos : [...(this.state.sentPhotos ?? []), `${photo.orderId}:${photo.stationId ?? 'general'}`],
           rejected: reason ? [...this.state.rejected, { what: 'Foto', orderId: photo.orderId, reason }] : this.state.rejected,
         })
         this.deps.discardFile?.(photo.uri)
