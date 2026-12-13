@@ -40,6 +40,8 @@ export interface Indicators {
   /** Capturas por especie este mes vs. el anterior (flies, mosquitoes, …, rodents). */
   species: { key: string; thisMonth: number; lastMonth: number }[]
   baitAvgPct: number | null
+  /** Lámparas UV de este mes por rango de capturas (cliente 2026-12-12). Opcional: servidores viejos no lo mandan. */
+  uvRanges?: { range: string; lamps: number }[]
 }
 
 /** Su empresa (customers-service GET /customers/mine). */
@@ -55,6 +57,9 @@ export interface Company {
 export interface FumiplagasContact { name: string; phone: string | null; email: string | null; address: string; city: string }
 
 export const FREQUENCY_LABEL = { WEEKLY: 'Visitas semanales', BIWEEKLY: 'Visitas quincenales', MONTHLY: 'Visitas mensuales' } as const
+export const EVIDENCE_LABEL: Record<string, string> = {
+  ALIVE: 'roedor capturado vivo', DEAD: 'roedor capturado muerto', TRACES: 'rastros o excremento', GNAWED: 'cebo roído',
+}
 export const SPECIES_LABEL: Record<string, string> = {
   flies: 'Moscas', mosquitoes: 'Zancudos', moths: 'Polillas', wasps: 'Avispas', cockroaches: 'Cucarachas',
   ants: 'Hormigas', spiders: 'Arañas', others: 'Otros', rodents: 'Roedores',

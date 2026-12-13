@@ -1,10 +1,12 @@
-import type { FieldDay, PendingPhoto, SyncItem, SyncResult } from '../domain/field'
+import type { FieldDay, LastReading, PendingPhoto, SyncItem, SyncResult } from '../domain/field'
 
 /** API de operations-service para la app del técnico (por el gateway). */
 export interface FieldApi {
   myOrders(): Promise<FieldDay>
   sync(items: SyncItem[]): Promise<SyncResult[]>
   uploadPhoto(photo: PendingPhoto): Promise<void>
+  /** FMP-SST-F-036: peso, rodenticida y fecha que dejó la última visita en cada estación de cebo. */
+  lastReadings(): Promise<LastReading[]>
 }
 
 /** Seguimiento en vivo: no pasa por la cola sin conexión (una posición vieja no sirve). */

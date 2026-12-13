@@ -11,7 +11,7 @@ import { useLoad } from '../../../shared/useLoad'
 import { colors } from '../../../theme'
 import type { PortalApi } from '../../application/ports'
 import {
-  ago, ALERT_STATUS_LABEL, cop, daysToExpire, FREQUENCY_LABEL, INVOICE_LABEL, nextVisit, rescheduleRequest, SEVERITY_LABEL, sitesOf, SPECIES_LABEL,
+  ago, ALERT_STATUS_LABEL, cop, daysToExpire, FREQUENCY_LABEL, INVOICE_LABEL, nextVisit, rescheduleRequest, SEVERITY_LABEL, sitesOf, SPECIES_LABEL, EVIDENCE_LABEL,
   STATUS_LABEL, VALIDITY_LABEL, whatsappNumber, type Alert, type Certificate, type Company, type ServiceOrder, type NotificationPrefs,
 } from '../../domain/portal'
 import type { CustomerNav } from './CustomerApp'
@@ -293,8 +293,8 @@ export function ServiceScreen({ api, nav, id }: { api: PortalApi; nav: CustomerN
                 <Text style={{ fontWeight: '700', color: colors.onSurface }}>{st.code}</Text>
                 <Muted>{skipped ? `No inspeccionada: ${skipped}`
                   : !d ? '—'
-                  : st.type === 'EC' ? `Cebo ${String(d.baitConsumptionPct ?? 0)}%${d.rodentCaptured ? ' · roedor capturado' : ''}`
-                  : `${captures(d)} capturas · ${STATION_LABEL[st.type]}`}</Muted>
+                  : st.type === 'EC' ? `Cebo ${String(d.baitConsumptionPct ?? 0)}%${EVIDENCE_LABEL[String(d.evidence)] ? ` · ${EVIDENCE_LABEL[String(d.evidence)]}` : d.rodentCaptured ? ' · roedor capturado' : ''}`
+                  : `${d.catchRange !== undefined ? String(d.catchRange) : captures(d)} capturas · ${STATION_LABEL[st.type]}`}</Muted>
               </View>
             )
           })}
@@ -489,6 +489,20 @@ export function IndicatorsScreen({ api, nav }: { api: PortalApi; nav: CustomerNa
             )
           })}
         </Card>
+        {(d.uvRanges ?? []).some((r) => r.lamps > 0) && (
+          <Card>
+            <CardTitle icon="lightbulb-on-outline">Lámparas por rango de capturas</CardTitle>
+            {d.uvRanges!.map((r) => (
+              <View key={r.range} style={{ gap: 4, paddingVertical: 4 }}>
+                <View style={s.row}>
+                  <Text style={{ fontWeight: '700', color: colors.onSurface }}>{r.range === '100+' ? 'Más de 100' : r.range} insectos</Text>
+                  <Text style={{ fontWeight: '700', color: colors.onSurface }}>{r.lamps}</Text>
+                </View>
+                <Progress done={r.lamps} total={Math.max(1, ...d.uvRanges!.map((x) => x.lamps))} label={`${r.lamps} lámparas con ${r.range} insectos`} />
+              </View>
+            ))}
+          </Card>
+        )}
       </>}
     </Screen>
   )
