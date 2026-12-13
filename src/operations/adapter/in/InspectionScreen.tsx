@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import type { FieldState, FieldWork } from '../../application/fieldWork'
 import {
-  BAIT_LEVELS, COUNTERS, inspectionDefaults, LAMP_STATUS, STATION_LABEL, STATION_STATUS, totalCaptures,
+  BAIT_LEVELS, CATCH_RANGES, COUNTERS, EVIDENCE, inspectionDefaults, LAMP_STATUS, STATION_LABEL, STATION_STATUS, totalCaptures,
   type FieldOrder, type InspectionData, type StationType,
 } from '../../domain/field'
 import {
@@ -14,6 +14,7 @@ import type { Nav } from './TechnicianApp'
 const TYPE_ICON: Record<StationType, IconName> = { EC: 'rodent', UV: 'lightbulb-on-outline', TP: 'layers-outline' }
 const STATUS_ICON: Record<keyof typeof STATION_STATUS, IconName> = { GOOD: 'check-circle-outline', DAMAGED: 'wrench-outline', MISSING: 'help-circle-outline', REPLACED: 'swap-horizontal' }
 const LAMP_ICON: Record<keyof typeof LAMP_STATUS, IconName> = { OK: 'check-circle-outline', TUBE_BROKEN: 'lightbulb-off-outline', NEEDS_CLEANING: 'broom', BALLAST_FAILING: 'flash-alert-outline' }
+const EVIDENCE_ICON: Record<keyof typeof EVIDENCE, IconName> = { NONE: 'check-circle-outline', ALIVE: 'rodent', DEAD: 'skull-outline', TRACES: 'paw', GNAWED: 'food-drumstick-off-outline' }
 const HINT: Record<string, string> = { cockroaches: 'Blattodea', ants: 'Formicidae', spiders: 'Araneae' }
 // Etiquetas rápidas de Stitch: un toque agrega el texto a la observación.
 const QUICK: Record<StationType, string[]> = {
@@ -89,10 +90,12 @@ export function InspectionScreen({ work, state, nav, order, stationId }: {
               <Choice label="Porcentaje consumido" value={Number(data.baitConsumptionPct)} onChange={(v) => set('baitConsumptionPct', v)}
                 options={BAIT_LEVELS.map((v) => ({ value: v, label: `${v}%` }))} />
             </Card>
-            <View style={{ flexDirection: 'row', gap: 12 }}>
-              <View style={{ flex: 1 }}><Card><Toggle label="Roedor capturado" value={Boolean(data.rodentCaptured)} onChange={(v) => set('rodentCaptured', v)} /></Card></View>
-              <View style={{ flex: 1 }}><Card><Toggle label="Cebo repuesto" value={Boolean(data.baitReplaced)} onChange={(v) => set('baitReplaced', v)} /></Card></View>
-            </View>
+            <Card>
+              <CardTitle icon="magnify">¿Hubo captura? Evidencia encontrada</CardTitle>
+              <Choice label="Evidencia" columns={2} value={String(data.evidence ?? '')} onChange={(v) => set('evidence', v)}
+                options={Object.entries(EVIDENCE).map(([value, label]) => ({ value, label, icon: EVIDENCE_ICON[value as keyof typeof EVIDENCE] }))} />
+            </Card>
+            <Card><Toggle label="Cebo repuesto" value={Boolean(data.baitReplaced)} onChange={(v) => set('baitReplaced', v)} /></Card>
             <Card>
               <CardTitle icon="check-decagram-outline">Estado de la estación</CardTitle>
               <Choice label="Estado" columns={2} value={String(data.stationStatus)} onChange={(v) => set('stationStatus', v)}
@@ -100,12 +103,20 @@ export function InspectionScreen({ work, state, nav, order, stationId }: {
             </Card>
           </>}
 
-          {station.type !== 'EC' && (
+          {station.type === 'UV' && (
             <Card>
-              <CardTitle icon="bug-outline" right={<Badge label={`Total: ${total}`} tone={total ? 'warn' : 'ok'} />}>
-                {station.type === 'TP' ? 'Conteo de rastreros' : 'Conteo de capturas'}
+              <CardTitle icon="bug-outline" right={<Badge label={String(data.catchRange ?? '–')} tone={total ? 'warn' : 'ok'} />}>
+                ¿Cuántos insectos cayeron?
               </CardTitle>
-              {Object.entries(COUNTERS[station.type]).map(([k, label]) =>
+              <Choice label="Rango de capturas" columns={3} value={String(data.catchRange ?? '')} onChange={(v) => set('catchRange', v)}
+                options={CATCH_RANGES.map((r) => ({ value: r, label: r === '100+' ? 'Más de 100' : r }))} />
+            </Card>
+          )}
+
+          {station.type === 'TP' && (
+            <Card>
+              <CardTitle icon="bug-outline" right={<Badge label={`Total: ${total}`} tone={total ? 'warn' : 'ok'} />}>Conteo de rastreros</CardTitle>
+              {Object.entries(COUNTERS.TP).map(([k, label]) =>
                 <Counter key={k} label={label} hint={HINT[k]} value={Number(data[k] ?? 0)} onChange={(v) => set(k, v)} />)}
             </Card>
           )}

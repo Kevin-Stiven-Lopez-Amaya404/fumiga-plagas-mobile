@@ -114,22 +114,26 @@ export const COUNTERS: Record<'UV' | 'TP', Record<string, string>> = {
   UV: { flies: 'Moscas', mosquitoes: 'Zancudos', moths: 'Polillas', wasps: 'Avispas', others: 'Otros' },
   TP: { cockroaches: 'Cucarachas', ants: 'Hormigas', spiders: 'Arañas', others: 'Otros' },
 }
+// Cliente 2026-12-12: en lámparas el técnico elige un rango (se grafica) y en cebo, qué evidencia de roedor encontró.
+export const CATCH_RANGES = ['0', '1-25', '26-50', '51-75', '76-100', '100+'] as const
+export const EVIDENCE = { NONE: 'Ninguna', ALIVE: 'Roedor vivo', DEAD: 'Roedor muerto', TRACES: 'Rastros o excremento', GNAWED: 'Cebo roído' } as const
 export const STATION_LABEL: Record<StationType, string> = { EC: 'Cebo roedores', UV: 'Luz UV voladores', TP: 'Pegamento rastreros' }
 
 export type InspectionData = Record<string, number | boolean | string>
 
 /** Valores iniciales válidos: el técnico solo cambia lo que encontró. */
 export function inspectionDefaults(type: StationType): InspectionData {
-  if (type === 'EC') return { baitConsumptionPct: 0, rodentCaptured: false, baitReplaced: false, stationStatus: 'GOOD', structuralBreach: false }
-  const data: InspectionData = Object.fromEntries(Object.keys(COUNTERS[type]).map((k) => [k, 0]))
-  if (type === 'UV') data.lampStatus = 'OK'
-  data.structuralBreach = false // RN-OPS-08: brecha estructural (todas las estaciones)
-  return data
+  if (type === 'EC') return { baitConsumptionPct: 0, evidence: 'NONE', baitReplaced: false, stationStatus: 'GOOD', structuralBreach: false }
+  if (type === 'UV') return { catchRange: '0', lampStatus: 'OK', structuralBreach: false }
+  // RN-OPS-08: brecha estructural (todas las estaciones)
+  return { ...Object.fromEntries(Object.keys(COUNTERS.TP).map((k) => [k, 0])), structuralBreach: false }
 }
 
 export function totalCaptures(type: StationType, data: InspectionData): number {
-  if (type === 'EC') return data.rodentCaptured ? 1 : 0
-  return Object.keys(COUNTERS[type]).reduce((sum, k) => sum + Number(data[k] ?? 0), 0)
+  if (type === 'EC') return data.evidence === 'ALIVE' || data.evidence === 'DEAD' || data.rodentCaptured === true ? 1 : 0
+  if (type === 'UV') return data.catchRange === undefined ? Object.keys(COUNTERS.UV).reduce((sum, k) => sum + Number(data[k] ?? 0), 0)
+    : data.catchRange === '0' ? 0 : 1
+  return Object.keys(COUNTERS.TP).reduce((sum, k) => sum + Number(data[k] ?? 0), 0)
 }
 
 export const SYNC_LABEL: Record<SyncType, string> = {
