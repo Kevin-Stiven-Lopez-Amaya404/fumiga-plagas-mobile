@@ -238,7 +238,7 @@ export function Counter({ label, value, onChange, hint }: { label: string; value
         <Icon name="minus" size={22} />
       </Pressable>
       {/* se puede escribir el número: en una lámpara caen 150 moscas (formato FMP-SST-F-034) */}
-      <TextInput style={[s.counterValue, { minWidth: 56, textAlign: 'center', padding: 0 }]} accessibilityLabel={label} keyboardType="number-pad"
+      <TextInput style={[s.counterValue, { width: 64, textAlign: 'center', padding: 0 }]} accessibilityLabel={label} keyboardType="number-pad"
         value={String(value)} selectTextOnFocus maxLength={5}
         onChangeText={(t) => onChange(Math.min(10_000, Number.parseInt(t.replace(/\D/g, '') || '0', 10)))} />
       <Pressable accessibilityRole="button" accessibilityLabel={`Sumar ${label}`} onPress={() => onChange(value + 1)} style={[s.step, s.stepPlus]}>
