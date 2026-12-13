@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import type { FieldState, FieldWork } from '../../application/fieldWork'
 import {
-  BAIT_LEVELS, CATCH_RANGES, COUNTERS, EVIDENCE, inspectionDefaults, LAMP_STATUS, STATION_LABEL, STATION_STATUS, totalCaptures,
+  consumedPct, COUNTERS, EVIDENCE, inspectionDefaults, rangeOf, LAMP_STATUS, STATION_LABEL, STATION_STATUS, totalCaptures,
   type FieldOrder, type InspectionData, type StationType,
 } from '../../domain/field'
 import {
@@ -12,7 +12,7 @@ import { colors } from '../../../theme'
 import type { Nav } from './TechnicianApp'
 
 const TYPE_ICON: Record<StationType, IconName> = { EC: 'rodent', UV: 'lightbulb-on-outline', TP: 'layers-outline' }
-const STATUS_ICON: Record<keyof typeof STATION_STATUS, IconName> = { GOOD: 'check-circle-outline', DAMAGED: 'wrench-outline', MISSING: 'help-circle-outline', REPLACED: 'swap-horizontal' }
+const STATUS_ICON: Record<keyof typeof STATION_STATUS, IconName> = { GOOD: 'check-circle-outline', LOOSE: 'link-variant-off', DAMAGED: 'wrench-outline', MISSING: 'help-circle-outline', REPLACED: 'swap-horizontal' }
 const LAMP_ICON: Record<keyof typeof LAMP_STATUS, IconName> = { OK: 'check-circle-outline', TUBE_BROKEN: 'lightbulb-off-outline', NEEDS_CLEANING: 'broom', BALLAST_FAILING: 'flash-alert-outline' }
 const EVIDENCE_ICON: Record<keyof typeof EVIDENCE, IconName> = { NONE: 'check-circle-outline', ALIVE: 'rodent', DEAD: 'skull-outline', TRACES: 'paw', GNAWED: 'food-drumstick-off-outline' }
 const HINT: Record<string, string> = { cockroaches: 'Blattodea', ants: 'Formicidae', spiders: 'Araneae' }
@@ -31,16 +31,23 @@ export function InspectionScreen({ work, state, nav, order, stationId }: {
   // Si ya se inspeccionó, se abre con lo registrado para corregirlo.
   const previous = [...state.journal].reverse()
     .find((i) => i.orderId === order.id && i.type === 'INSPECTION' && i.payload.stationId === stationId)?.payload
-  const [data, setData] = useState<InspectionData>((previous?.data as InspectionData) ?? inspectionDefaults(station.type))
+  const [data, setData] = useState<InspectionData>((previous?.data as InspectionData) ?? inspectionDefaults(station.type, state.readings?.[stationId]))
   const [observation, setObservation] = useState((previous?.observation as string) ?? '')
   const [skipping, setSkipping] = useState(false)
   const [reason, setReason] = useState('')
   const photos = state.photos.filter((p) => p.orderId === order.id && p.stationId === stationId).length
   const set = (k: string, v: number | boolean | string) => setData((d) => ({ ...d, [k]: v }))
+  // pesos en gramos: acepta coma decimal ("2,5")
+  const grams = (k: string) => (t: string) => set(k, Number.parseFloat(t.replace(',', '.')) || 0)
+  const weighed = station.type === 'EC' && data.baitFinalG !== undefined
+  const pct = weighed ? consumedPct(Number(data.baitInitialG), Number(data.baitFinalG)) : Number(data.baitConsumptionPct ?? 0)
+  const badWeight = weighed && !(Number(data.baitInitialG) > 0)
   const addTag = (tag: string) => setObservation((o) => (o.includes(tag) ? o : o ? `${o}. ${tag}` : tag))
 
   async function save() {
-    await work.record('INSPECTION', order.id, { stationId, data, observation: observation.trim() || null })
+    // los campos opcionales vacíos no se envían (el servidor valida la fecha si viene)
+    const clean = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== ''))
+    await work.record('INSPECTION', order.id, { stationId, data: clean, observation: observation.trim() || null })
     nav.back()
   }
 
@@ -54,7 +61,10 @@ export function InspectionScreen({ work, state, nav, order, stationId }: {
         <Button label="Confirmar: no se pudo inspeccionar" variant="danger" disabled={!reason.trim()} onPress={() => void skip()} />
         <Button label="Cancelar" variant="secondary" onPress={() => setSkipping(false)} />
       </>
-    : <Button label="Guardar registro" icon="content-save-outline" onPress={() => void save()} />
+    : <>
+        {badWeight && <Muted>Escribe el peso inicial del cebo para guardar.</Muted>}
+        <Button label="Guardar registro" icon="content-save-outline" disabled={badWeight} onPress={() => void save()} />
+      </>
 
   const total = totalCaptures(station.type, data)
 
@@ -85,17 +95,30 @@ export function InspectionScreen({ work, state, nav, order, stationId }: {
         <>
           {station.type === 'EC' && <>
             <Card>
-              <CardTitle icon="chart-donut" right={<Badge label={`${String(data.baitConsumptionPct)}%`} tone="ok" />}>Consumo de cebo</CardTitle>
-              <Progress done={Number(data.baitConsumptionPct)} total={100} label={`Consumo ${String(data.baitConsumptionPct)}%`} />
-              <Choice label="Porcentaje consumido" value={Number(data.baitConsumptionPct)} onChange={(v) => set('baitConsumptionPct', v)}
-                options={BAIT_LEVELS.map((v) => ({ value: v, label: `${v}%` }))} />
+              <CardTitle icon="scale" right={<Badge label={`${pct}% consumido`} tone={pct >= 75 ? 'warn' : 'ok'} />}>Peso del cebo</CardTitle>
+              <Progress done={pct} total={100} label={`Consumo ${pct}%`} />
+              {weighed && (
+                <View style={{ flexDirection: 'row', gap: 12 }}>
+                  <View style={{ flex: 1 }}><Input label="Peso inicial (g)" keyboardType="decimal-pad" selectTextOnFocus
+                    defaultValue={String(data.baitInitialG || '')} onChangeText={grams('baitInitialG')} /></View>
+                  <View style={{ flex: 1 }}><Input label="Peso final (g)" keyboardType="decimal-pad" selectTextOnFocus
+                    defaultValue={String(data.baitFinalG ?? '')} onChangeText={grams('baitFinalG')} /></View>
+                </View>
+              )}
+              <Input label="Rodenticida" value={String(data.rodenticide ?? '')} onChangeText={(t) => set('rodenticide', t)} placeholder="Brodifacoum" />
+              <Input label="En uso desde (AAAA-MM-DD)" value={String(data.rodenticideSince ?? '')} onChangeText={(t) => set('rodenticideSince', t)}
+                placeholder="2026-11-15" keyboardType="numbers-and-punctuation" />
             </Card>
             <Card>
               <CardTitle icon="magnify">¿Hubo captura? Evidencia encontrada</CardTitle>
               <Choice label="Evidencia" columns={2} value={String(data.evidence ?? '')} onChange={(v) => set('evidence', v)}
                 options={Object.entries(EVIDENCE).map(([value, label]) => ({ value, label, icon: EVIDENCE_ICON[value as keyof typeof EVIDENCE] }))} />
             </Card>
-            <Card><Toggle label="Cebo repuesto" value={Boolean(data.baitReplaced)} onChange={(v) => set('baitReplaced', v)} /></Card>
+            <Card>
+              <Toggle label="Cebo repuesto" value={Boolean(data.baitReplaced)} onChange={(v) => set('baitReplaced', v)} />
+              {Boolean(data.baitReplaced) && <Input label="Peso del cebo nuevo (g)" keyboardType="decimal-pad"
+                defaultValue={String(data.baitNewG ?? '')} onChangeText={grams('baitNewG')} />}
+            </Card>
             <Card>
               <CardTitle icon="check-decagram-outline">Estado de la estación</CardTitle>
               <Choice label="Estado" columns={2} value={String(data.stationStatus)} onChange={(v) => set('stationStatus', v)}
@@ -103,26 +126,19 @@ export function InspectionScreen({ work, state, nav, order, stationId }: {
             </Card>
           </>}
 
-          {station.type === 'UV' && (
+          {station.type !== 'EC' && (
             <Card>
-              <CardTitle icon="bug-outline" right={<Badge label={String(data.catchRange ?? '–')} tone={total ? 'warn' : 'ok'} />}>
-                ¿Cuántos insectos cayeron?
+              <CardTitle icon="bug-outline" right={<Badge label={`Total: ${total}${station.type === 'UV' ? ` · rango ${rangeOf(total)}` : ''}`} tone={total ? 'warn' : 'ok'} />}>
+                {station.type === 'TP' ? 'Conteo de rastreros' : 'Capturas por tipo de insecto'}
               </CardTitle>
-              <Choice label="Rango de capturas" columns={3} value={String(data.catchRange ?? '')} onChange={(v) => set('catchRange', v)}
-                options={CATCH_RANGES.map((r) => ({ value: r, label: r === '100+' ? 'Más de 100' : r }))} />
-            </Card>
-          )}
-
-          {station.type === 'TP' && (
-            <Card>
-              <CardTitle icon="bug-outline" right={<Badge label={`Total: ${total}`} tone={total ? 'warn' : 'ok'} />}>Conteo de rastreros</CardTitle>
-              {Object.entries(COUNTERS.TP).map(([k, label]) =>
+              {Object.entries(COUNTERS[station.type]).map(([k, label]) =>
                 <Counter key={k} label={label} hint={HINT[k]} value={Number(data[k] ?? 0)} onChange={(v) => set(k, v)} />)}
             </Card>
           )}
 
           {station.type === 'UV' && (
             <Card>
+              <Toggle label="¿Se limpió la unidad en esta visita?" value={Boolean(data.unitCleaned)} onChange={(v) => set('unitCleaned', v)} />
               <CardTitle icon="lightbulb-outline">Estado de la lámpara</CardTitle>
               <Choice label="Lámpara" columns={2} value={String(data.lampStatus)} onChange={(v) => set('lampStatus', v)}
                 options={Object.entries(LAMP_STATUS).map(([value, label]) => ({ value, label, icon: LAMP_ICON[value as keyof typeof LAMP_STATUS] }))} />
