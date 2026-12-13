@@ -1,3 +1,4 @@
+import { File as DeviceFile, UploadType } from 'expo-file-system'
 import { Platform } from 'react-native'
 import { API_URL } from '../../../shared/config'
 import { OfflineError, SessionExpiredError, type FieldApi, type LocationApi, type SurveyLink } from '../../application/ports'
@@ -41,16 +42,33 @@ export function httpFieldApi(token: string): FieldApi {
       return (await (await call('/me/last-readings')).json()) as LastReading[]
     },
     async uploadPhoto(p) {
-      const form = new FormData()
-      if (Platform.OS === 'web') {
-        form.append('file', await (await fetch(p.uri)).blob(), `${p.photoId}.jpg`)
-      } else {
-        // React Native sube el archivo desde su uri
-        form.append('file', { uri: p.uri, name: `${p.photoId}.jpg`, type: p.mimeType } as unknown as Blob)
-      }
       const q = new URLSearchParams({ photoId: p.photoId, takenAt: p.takenAt })
       if (p.stationId) q.set('stationId', p.stationId)
-      await call(`/orders/${p.orderId}/photos?${q}`, { method: 'POST', body: form })
+      const path = `/orders/${p.orderId}/photos?${q}`
+      if (Platform.OS === 'web') {
+        const form = new FormData()
+        form.append('file', await (await fetch(p.uri)).blob(), `${p.photoId}.jpg`)
+        await call(path, { method: 'POST', body: form })
+        return
+      }
+      // Prueba en teléfono 2026-12-13: el FormData de React Native con {uri} nunca salía del teléfono (foto "en cola" para
+      // siempre); la subida nativa de expo-file-system lee el archivo y manda el multipart ella misma.
+      const file = new DeviceFile(p.uri)
+      if (!file.exists) throw new Error('La foto ya no está en el teléfono; tómala de nuevo')
+      let res: { status: number; body: string }
+      try {
+        res = await file.upload(`${API_URL}/api/v1${path}`, {
+          uploadType: UploadType.MULTIPART, fieldName: 'file', mimeType: p.mimeType, headers: { Authorization: `Bearer ${token}` },
+        })
+      } catch {
+        throw new OfflineError()
+      }
+      if (res.status === 401) throw new SessionExpiredError()
+      if (res.status >= 500) throw new OfflineError()
+      if (res.status >= 300) {
+        const msg = (() => { try { return (JSON.parse(res.body) as { message?: string }).message } catch { return undefined } })()
+        throw new Error(msg ?? `Error ${res.status}`)
+      }
     },
   }
 }

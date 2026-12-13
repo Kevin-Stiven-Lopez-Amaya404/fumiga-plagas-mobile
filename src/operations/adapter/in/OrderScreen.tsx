@@ -56,7 +56,7 @@ export function OrderScreen({ work, state, nav, order, sharing = 'off' }: {
       </>
     : status === 'IN_PROGRESS'
       ? <>
-          <Button label={`Continuar inspección (${done}/${order.scope.length})`} icon="clipboard-check-outline"
+          <Button label={order.scope.length ? `Continuar inspección (${done}/${order.scope.length})` : 'Continuar servicio'} icon="clipboard-check-outline"
             onPress={() => nav.go({ name: 'stations', orderId: order.id })} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1 }}><Button label="Productos" variant="secondary" icon="flask-outline" onPress={() => nav.go({ name: 'products', orderId: order.id })} /></View>
