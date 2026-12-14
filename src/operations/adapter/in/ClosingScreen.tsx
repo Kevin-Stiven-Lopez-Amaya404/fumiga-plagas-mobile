@@ -34,7 +34,9 @@ export function ClosingScreen({ work, state, nav, order, session }: {
 
   async function finalize() {
     await work.record('FINALIZE', order.id)
-    nav.back() // vuelve al detalle, donde está "Enviar encuesta por WhatsApp"
+    // al detalle de la orden, donde está "Enviar encuesta por WhatsApp" (back volvía a Productos)
+    nav.home()
+    nav.go({ name: 'order', orderId: order.id })
   }
 
   const signature = (signer: Signer, title: string) => {
